@@ -1,0 +1,139 @@
+//! 弹窗复用同一组输入矩形。暂停只冻结游戏时钟，面板动效继续播放。
+
+import src.art
+import src.client
+import src.model
+import src.game
+import src.graphics as gfx
+
+def View {
+	fun Modal(self) {
+		let s = self.s
+		let c = self.c
+		let r = client.Dialog()
+		let win = self.b.state == game.WON
+		let p = s.panel
+		c.Tint(model.Rect(0.0, 0.0, 1440.0, 900.0), 0.0, 0x082627, 0.30 + 0.35 * s.reveal)
+		Paper(c, r, 33.0, false)
+		let title = if p == client.PATCH {
+			"热更新"
+		} else if p == client.HELP {
+			"守护晨露林地"
+		} else if p == client.PAUSE {
+			"对局暂停"
+		} else if win {
+			"林地守住了！"
+		} else {
+			"树屋失守"
+		}
+		self.Center(model.Rect(r.x, r.y + 25.0, r.w, 51.0), title, 33, INK)
+		let dx = c.Measure(title, 33, 700) * 0.5 + 26.0
+		for k in [-1.0, 1.0] {
+			art.Leaf(c, r.Cx() + k * dx, r.y + 58.0, k * 29.0, -22.0, 13.0, 0x97ce46, 0x3f9961)
+		}
+		if p != client.GO {
+			let close = self.Button(client.DISMISS)
+			let x = close.Cx()
+			let y = close.Cy()
+			c.Dot(x, y, 20.0, if s.hot == client.DISMISS { 0xd79e58 } else { 0xeed39c }, 1.0)
+			for k in [-8.0, 8.0] {
+				c.Stroke(x - 8.0, y + k, x + 8.0, y - k, 0x754628, 1.0, 3.5)
+			}
+		}
+		var caption = "继续对局"
+		if p == client.PATCH {
+			self.PatchInfo(r)
+			caption = if s.patch.id == 0 { "加载花期补丁   ·   F5" } else { "回滚至原生规则   ·   F6" }
+		} else if p == client.HELP {
+			self.Instructions(r)
+			caption = "知道了"
+		} else {
+			self.Summary(r)
+			if p == client.GO {
+				caption = "再来一局"
+			}
+		}
+		let action = self.Button(client.ACCEPT)
+		Action(c, action, false, s.hot == client.ACCEPT, s.down == client.ACCEPT)
+		self.Center(action, caption, 23, 0x633a17)
+	}
+
+	fun PatchInfo(self, r: model.Box) {
+		let p = self.s.patch
+		let c = self.c
+		let active = p.id != 0
+		let current = if active { "花期 #" + Number(p.id) } else { "原生规则" }
+		let x = r.x + 40.0
+		let y = r.y + 92.0
+		let ink = if active { 0xffc4d6 } else { MINT }
+		let boxArea = model.Rect(x, y, r.w - 80.0, 105.0)
+		Chip(c, boxArea, 21.0, false)
+		LoopIcon(c, x + 33.0, y + 31.0, ink)
+		self.Label(x + 61.0, y + 7.0, 200.0, 46.0, current, 23, ink)
+		c.Text(model.Rect(x + 206.0, y + 8.0, 259.0, 44.0), if p.watching { "监听中   ·   bloom.lbc" } else { "bloom.lbc" }, 18, 600, gfx.RIGHT, PAPER)
+		let report = "替换 " + Number(p.functions) + " 个函数     ·     OnReload " + Number(p.reloads) + " 次"
+		self.Label(x + 23.0, y + 54.0, 460.0, 37.0, report, 19, PAPER)
+		self.RuleLine(x, y + 121.0, "一星风羽枭伤害", p.basePower, game.Power(game.WIND, 1))
+		self.RuleLine(x, y + 170.0, "普通史莱姆奖励", p.baseBounty, game.Payout(game.SLIME))
+		let note = if p.error.Len() > 0 {
+			"加载失败，请检查补丁与基线是否匹配"
+		} else if self.b.lastHit > 0 {
+			"战场记录     最近伤害 " + Number(self.b.lastHit) + "     最近奖励 +" + Number(self.b.lastPay)
+		} else {
+			"同一场战斗中，下一次出手和结算即生效"
+		}
+		self.Center(model.Rect(x, y + 224.0, 492.0, 37.0), note, 17, if p.error.Len() > 0 { 0xb23323 } else { 0x845d36 })
+	}
+
+	fun RuleLine(self, x: F64, y: F64, label: String, base: I64, actual: I64) {
+		self.c.Tint(model.Rect(x, y, 492.0, 44.0), 12.0, 0x916224, 0.11)
+		self.Label(x + 16.0, y, 200.0, 44.0, label, 19, INK)
+		self.Label(x + 233.0, y, 108.0, 44.0, "原生 " + Number(base), 18, 0x855429)
+		self.Label(x + 364.0, y, 124.0, 44.0, "当前 " + Number(actual), 20, 0x137258)
+	}
+
+	fun Instructions(self, r: model.Box) {
+		let x = r.x + 40.0
+		let y = r.y + 84.0
+		self.Center(model.Rect(x, y, 492.0, 40.0), "别让史莱姆进树屋，坚持守完 8 波。", 20, 0x704821)
+		let keys = ["1  2  3", "U  /  S", "空格", "F5  /  F6", "X  P  M"]
+		let info = ["选守卫，点空地基建造或直接拖放", "选中已有守卫后升级或出售", "开波，战斗中施放全场技能「星落」", "加载花期补丁或回滚，按 H 看详情", "切换倍速、暂停、开关音效"]
+		for i in 0..5 {
+			let line = y + 48.0 + i as F64 * 45.0
+			let key = model.Rect(x, line, 106.0, 33.0)
+			self.c.Fill(key, 10.0, 0x23534b)
+			self.Center(key, keys[i], 17, PAPER)
+			self.Label(x + 122.0, line, 374.0, 33.0, info[i], 18, INK)
+		}
+	}
+
+	fun Summary(self, r: model.Box) {
+		let b = self.b
+		let s = self.s
+		let pause = s.panel == client.PAUSE
+		let center = r.Cx()
+		let y = r.y + if pause { 144.0 } else { 183.0 }
+		for kind in 0..3 {
+			let d = kind as F64 - 1.0
+			let k = if pause {
+				0.89
+			} else if kind == 1 {
+				1.45
+			} else {
+				1.15
+			}
+			let x = center + d * if pause { 92.0 } else { 132.0 }
+			self.c.Oval(x, y + 33.0 * k, 36.0 * k, 9.0 * k, 0x805524, 0.20)
+			art.Guardian(self.c, kind, x, y, k, s.second, -d)
+		}
+		let top = if pause { r.y + 213.0 } else { r.y + 275.0 }
+		let wave = if b.state == game.READY { b.wave + 1 } else { b.wave }
+		let stats = "第 " + Number(wave) + " 波     ·     击败 " + Number(b.kills) + "     ·     剩余生命 " + Number(b.life)
+		self.Center(model.Rect(r.x, top, r.w, 47.0), stats, 21, INK)
+		if pause {
+			let restart = self.Button(client.RESTART)
+			Chip(self.c, restart, 20.0, s.hot == client.RESTART)
+			self.Center(restart, "重新开始", 22, PAPER)
+		}
+	}
+}

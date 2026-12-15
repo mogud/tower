@@ -1,0 +1,174 @@
+//! 一个顶层窗口对应一个会话。设备丢失只重建绘图目标，战斗与热补丁继续保留。
+@file:Unsafe
+
+import core.math
+import std.ffi
+import src.platform
+import std.time
+import src.client
+import src.graphics as gfx
+import src.view
+
+const STYLE: U32 = 0x00cf0000
+
+struct Host {
+	s: ^client.Session
+	dev: gfx.Device
+	canvas: gfx.Canvas
+	cache: ^view.Cache
+	sounds: ^Sounds
+	width: I64
+	height: I64
+	last: I64
+	next: I64
+	smoke: Bool
+	tracking: Bool = false
+	failures: I64 = 0
+	frames: I64 = 0
+}
+
+unsafe var windowHost: ?^Host = .None
+
+fun CreateGameWindow(instance: I64, name: *U16, title: *U16) -> I64 {
+	var work: Array[I32, 4] = [0, 0, 1440, 900]
+	_ = systemParameters(48, 0, work.AsPtr(), 0)
+	let sw = (work[2] - work[0]) as I64
+	let sh = (work[3] - work[1]) as I64
+	let dpi = systemDpi()
+	var frame: Array[I32, 4] = Array.Zero()
+	_ = adjustRect(frame.AsPtr(), STYLE, 0, 0, dpi)
+	let dw = (frame[2] - frame[0]) as I64
+	let dh = (frame[3] - frame[1]) as I64
+	let maxW = (sw - dw - 42) as F64
+	let maxH = (sh - dh - 36) as F64
+	let scale = math.Min(dpi as F64 / 96.0, math.Min(maxW / 1440.0, maxH / 900.0))
+	let w = math.MaxI64(720, (1440.0 * scale) as I64) + dw
+	let h = math.MaxI64(450, (900.0 * scale) as I64) + dh
+	let x = work[0] as I64 + (sw - w) / 2
+	let y = work[1] as I64 + (sh - h) / 2
+	createWindow(0, name, title, STYLE, x as I32, y as I32, w as I32, h as I32, 0, 0, instance, 0)
+}
+
+fun Loop(hwnd: I64) -> I64 {
+	var procs: Array[U32, 2] = Array.Zero()
+	if consoleProcesses(procs.AsPtr(), 2) == 1 {
+		_ = freeConsole()
+	}
+	_ = showWindow(hwnd, 5)
+	_ = invalidate(hwnd, 0, 0)
+	if setTimer(hwnd, 1, 10, 0) == 0 {
+		_ = destroyWindow(hwnd)
+		return 3
+	}
+	var msg: Array[I64, 8] = Array.Zero()
+	for true {
+		let result = getMessage(msg.AsPtr(), 0, 0, 0)
+		if result < 0 { return 3 }
+		if result == 0 { return msg[2] }
+		_ = translateMessage(msg.AsPtr())
+		_ = dispatchMessage(msg.AsPtr())
+	}
+	0
+}
+
+internal fun Run(dev: gfx.Device, s: ^client.Session, smoke: Bool) -> I64 {
+	_ = setAwareness(-4)
+	let instance = moduleHandle(0)
+	var name: Array[U16, 64] = Array.Zero()
+	var title: Array[U16, 128] = Array.Zero()
+	_ = platform.Wide("Lin.Mosslight.Game", name.AsPtr(), 64)
+	_ = platform.Wide("苔光防线   ·   Lin Tower", title.AsPtr(), 128)
+	let handler = ffi.CFunc.Of(WindowProc)
+	let wc = WindowClass{
+		proc: handler as I64
+		instance: instance
+		cursor: loadCursor(0, 32512)
+		name: name.AsPtr()
+	}
+	if registerClass(&wc) == 0 {
+		Println("RegisterClassW failed " + I64ToString(lastError() as I64))
+		return 2
+	}
+	let hwnd = CreateGameWindow(instance, name.AsPtr(), title.AsPtr())
+	if hwnd == 0 {
+		Println("CreateWindowExW failed " + I64ToString(lastError() as I64))
+		return 2
+	}
+	let caption: I32 = 0x00353917
+	let text: I32 = 0x00cef4ff
+	_ = dwmSet(hwnd, 35, &caption, 4)
+	_ = dwmSet(hwnd, 36, &text, 4)
+	var rect: Array[I32, 4] = Array.Zero()
+	_ = clientRect(hwnd, rect.AsPtr())
+	let sounds = NewSounds()
+	defer DisposeSounds(sounds)
+	let start = time.NowNanos()
+	let host = box Host{
+		s: s
+		dev: dev
+		canvas: dev.EmptyCanvas()
+		cache: view.NewCache()
+		sounds: sounds
+		width: rect[2] as I64
+		height: rect[3] as I64
+		last: start
+		next: start
+		smoke: smoke
+	}
+	windowHost = .Some(host)
+	var status = 0
+	if smoke {
+		status = SmokeTest(hwnd, host)
+		_ = destroyWindow(hwnd)
+	} else {
+		status = Loop(hwnd)
+	}
+	windowHost = .None
+	DropTarget(host)
+	status
+}
+
+fun DropTarget(host: ^Host) {
+	view.Drop(host.cache)
+	host.canvas.Dispose()
+	host.canvas = host.dev.EmptyCanvas()
+}
+
+fun Paint(hwnd: I64, host: ^Host) -> Bool {
+	if host.width < 1 || host.height < 1 || isIconic(hwnd) != 0 { return false }
+	if !host.canvas.Valid() {
+		host.canvas.Dispose()
+		host.canvas = host.dev.WindowCanvas(hwnd, host.width, host.height)
+	}
+	if host.canvas.Valid() && view.Draw(host.canvas, host.s, host.cache, host.width, host.height) {
+		host.frames += 1
+		host.failures = 0
+		return true
+	}
+	DropTarget(host)
+	host.failures += 1
+	if host.failures >= 3 {
+		Println("Direct2D target lost")
+		postQuit(4)
+	}
+	false
+}
+
+fun Animate(hwnd: I64, host: ^Host) {
+	let now = time.NowNanos()
+	if isIconic(hwnd) != 0 {
+		host.last = now
+		host.next = now
+		return
+	}
+	if now < host.next { return }
+	let step = 1000000000 / 60
+	host.next = math.MaxI64(host.next + step, now + step / 4)
+	let dt = (now - host.last) as F64 / 1000000000.0
+	host.last = now
+	client.Advance(host.s, dt)
+	if !host.smoke {
+		Play(host.s, host.sounds)
+	}
+	_ = invalidate(hwnd, 0, 0)
+}

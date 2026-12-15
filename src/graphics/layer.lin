@@ -1,0 +1,49 @@
+//! 兼容渲染目标和缓存位图。
+@file:Unsafe
+
+import std.ffi
+import src.model
+
+internal struct Tile {
+	handle: I64 = 0
+}
+
+// 位图绑定到创建它的渲染目标。窗口重建目标前必须先释放这些位图。
+
+internal fun EmptyTile() -> Tile {
+	Tile{}
+}
+
+def Tile {
+	internal fun Valid(self) -> Bool {
+		self.handle != 0
+	}
+
+	internal fun Dispose(self) {
+		Release(self.handle)
+	}
+}
+
+def Canvas {
+	internal fun Layer(self, width: F64, height: F64) -> Canvas {
+		let size = Point(width, height)
+		let create = Method(self.rt, 12) as ffi.CFunc[(I64, *PointF, I64, I64, U32, *I64) -> I32]
+		var target: I64 = 0
+		_ = create.Call(self.rt, &size, 0, 0, 0, &target)
+		Surface(self.dev, target)
+	}
+
+	internal fun ToBitmap(self) -> Tile {
+		let read = Method(self.rt, 57) as ffi.CFunc[(I64, *I64) -> I32]
+		var bitmap: I64 = 0
+		_ = read.Call(self.rt, &bitmap)
+		Tile{ handle: bitmap }
+	}
+
+	internal fun Blit(self, bitmap: Tile, r: model.Box, alpha: F64) {
+		if !bitmap.Valid() { return }
+		let area = Bounds(r)
+		let draw = Method(self.rt, 26) as ffi.CFunc[(I64, I64, *RectF, F32, U32, I64) -> Unit]
+		draw.Call(self.rt, bitmap.handle, &area, alpha as F32, 1, 0)
+	}
+}

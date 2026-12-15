@@ -1,0 +1,61 @@
+//! 在真实原生基线上检查 OnReload、实际命中和金币结算，以及回滚后的同一场战斗。
+
+import src.game
+import src.live
+
+fun NextKill(b: ^game.Battle, power: I64, bounty: I64) -> Bool {
+	let old = b.kills
+	let balance = b.coins
+	for _ in 0..1000 {
+		game.Step(b)
+		if b.kills != old { break }
+	}
+	Println("tick=" + I64ToString(b.tick) + " wave=" + I64ToString(b.wave) + " hit=" + I64ToString(b.lastHit) + " bounty=" + I64ToString(b.lastPay) + " coins=" + I64ToString(b.coins))
+	b.kills == old + 1 && b.lastHit == power && b.lastPay == bounty && b.coins == balance + bounty
+}
+
+internal fun HotSession(patch: ^live.Patch) -> I64 {
+	let b = game.NewBattle()
+	if !game.Start(b) || !NextKill(b, 12, 6) { return 21 }
+	if b.mobs.Len() == 0 { return 22 }
+	let tick = b.tick
+	let balance = b.coins
+	let lead = b.mobs[0]
+	let distance = lead.distance
+	let health = lead.hp
+	if !live.Apply(patch) {
+		Println(patch.error)
+		return 23
+	}
+	Println("OnReload #" + I64ToString(patch.id) + " patched=" + I64ToString(patch.functions))
+	if patch.reloads != 1 || patch.id != 1 || patch.functions != 2 { return 24 }
+	if b.tick != tick || b.coins != balance || b.mobs[0].distance != distance || b.mobs[0].hp != health || b.mobs[0].id != lead.id {
+		return 25
+	}
+	if !NextKill(b, 18, 9) { return 26 }
+	live.Revert(patch)
+	if patch.id != 0 || !NextKill(b, 12, 6) { return 27 }
+	// 切换发生时已经离手的光球保留出手数值，下一颗才读取新公式。
+	for _ in 0..100 {
+		if b.shots.Len() > 0 { break }
+		game.Step(b)
+	}
+	if b.shots.Len() == 0 || !live.Apply(patch) || patch.reloads != 2 { return 28 }
+	let first = b.shots[0]
+	let hp = first.target.hp
+	for _ in 0..first.duration {
+		if first.age == first.duration { break }
+		game.Step(b)
+	}
+	if first.target.hp != hp - 12 { return 29 }
+	let file = patch.filename
+	patch.filename = file + ".missing"
+	let accepted = live.Apply(patch)
+	patch.filename = file
+	if accepted || patch.error == "" || patch.reloads != 2 || patch.id != 1 || game.Power(game.WIND, 1) != 18 {
+		return 30
+	}
+	live.Revert(patch)
+	Println("PASS: same battle, native -> .lbc -> native, reapply, in-flight hit and missing file")
+	0
+}

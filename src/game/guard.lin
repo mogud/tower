@@ -1,0 +1,117 @@
+//! 守卫属性和交易。花费、退还及等级上限都在模拟层校验。
+
+import rules
+import src.field
+
+internal const MAX_RANK: I64 = 3
+
+internal fun Name(kind: I64) -> String {
+	if kind == WIND { return "风羽枭" }
+	if kind == FROST { return "霜花灵" }
+	"焰尾狸"
+}
+
+internal fun Specialty(kind: I64) -> String {
+	if kind == WIND { return "单体速攻" }
+	if kind == FROST { return "冰霜减速" }
+	"范围灼击"
+}
+
+internal fun Cost(kind: I64) -> I64 {
+	if kind == WIND { return 60 }
+	if kind == FROST { return 80 }
+	100
+}
+
+internal fun UpgradeCost(g: ^Guard) -> I64 {
+	Cost(g.kind) * (g.rank + 1) / 2
+}
+
+internal fun Refund(g: ^Guard) -> I64 {
+	g.investment * 3 / 4
+}
+
+internal fun Radius(kind: I64, rank: I64) -> F64 {
+	let extra = if kind == EMBER {
+		10.0
+	} else if kind == FROST {
+		-4.0
+	} else {
+		0.0
+	}
+	215.0 + extra + 19.0 * (rank - 1) as F64
+}
+
+internal fun Power(kind: I64, rank: I64) -> I64 {
+	let base = if kind == WIND {
+		12
+	} else if kind == FROST {
+		10
+	} else {
+		25
+	}
+	rules.Power(base * rank)
+}
+
+internal fun Payout(kind: I64) -> I64 {
+	let base = if kind == KING {
+		38
+	} else if kind == SHELL {
+		9
+	} else {
+		6
+	}
+	rules.Bounty(base)
+}
+
+internal fun Interval(kind: I64, rank: I64) -> I64 {
+	let base = if kind == WIND {
+		29
+	} else if kind == FROST {
+		49
+	} else {
+		75
+	}
+	base - (rank - 1) * 2
+}
+
+internal fun Build(b: ^Battle, slot: I64, kind: I64) -> Bool {
+	if Finished(b) || slot < 0 || slot >= field.PLOTS || kind < WIND || kind > EMBER {
+		return false
+	}
+	let g = b.guards[slot]
+	let cost = Cost(kind)
+	if g.rank != 0 || b.coins < cost { return false }
+	b.coins -= cost
+	g.kind = kind
+	g.rank = 1
+	g.investment = cost
+	g.pop = 21
+	Emit(b, field.Plot(slot), BUILD, 0, 30)
+	true
+}
+
+internal fun Upgrade(b: ^Battle, slot: I64) -> Bool {
+	if Finished(b) || slot < 0 || slot >= field.PLOTS { return false }
+	let g = b.guards[slot]
+	if g.rank < 1 || g.rank >= MAX_RANK { return false }
+	let cost = UpgradeCost(g)
+	if b.coins < cost { return false }
+	b.coins -= cost
+	g.investment += cost
+	g.rank += 1
+	g.pop = 21
+	Emit(b, field.Plot(slot), BUILD, 0, 30)
+	true
+}
+
+internal fun Sell(b: ^Battle, slot: I64) -> Bool {
+	if Finished(b) || slot < 0 || slot >= field.PLOTS { return false }
+	let g = b.guards[slot]
+	if g.rank < 1 { return false }
+	let refund = Refund(g)
+	b.coins += refund
+	b.guards[slot] = box Guard{}
+	Emit(b, field.Plot(slot), BONUS, refund, 55)
+	true
+}

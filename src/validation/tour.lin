@@ -1,0 +1,28 @@
+//! 走完演示模式的自动建造、加载、回滚、胜利和下一局，验证可交互入口。
+
+import src.client
+import src.live
+import src.game
+
+internal fun Tour(p: ^live.Patch) -> I64 {
+	let s = client.NewSession(p, false)
+	client.Key(s, 113)
+	if !s.demo { return 61 }
+	let b = s.battle
+	for frame in 1..30000 {
+		client.Advance(s, 1.0 / 60.0)
+		if frame == 324 && (b.wave != 1 || p.id != 1 || p.reloads != 1) { return 62 }
+		if frame == 535 && (b.wave != 1 || p.id != 0 || p.reloads != 1) { return 63 }
+		if game.Finished(b) { break }
+	}
+	if b.state != game.WON || s.panel != client.GO || p.reloads != 3 { return 64 }
+	Println("Demo wave=" + I64ToString(b.wave) + " life=" + I64ToString(b.life) + " kills=" + I64ToString(b.kills) + " reloads=" + I64ToString(p.reloads))
+	for _ in 0..95 {
+		client.Advance(s, 1.0 / 30.0)
+	}
+	if p.id != 0 || s.battle.wave != 0 || s.panel != 0 || !s.demo { return 65 }
+	client.Key(s, 27)
+	if s.demo || s.panel != 0 { return 66 }
+	Println("PASS: F2 tour, reload, revert, victory, restart, handoff")
+	0
+}

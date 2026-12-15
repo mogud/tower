@@ -1,0 +1,191 @@
+//! 固定步长战斗。按进度锁定最靠前的目标，发射时记录伤害，命中时结算。
+
+import core.math
+import src.field
+
+fun Walk(b: ^Battle) {
+	for mob in b.mobs {
+		if mob.hp <= 0 { continue }
+		let speed = if mob.slow <= 0 {
+			1.0
+		} else if mob.kind == KING {
+			0.80
+		} else {
+			0.51
+		}
+		if mob.slow > 0 {
+			mob.slow -= 1
+		}
+		if mob.flash > 0 {
+			mob.flash -= 1
+		}
+		mob.distance += mob.speed * speed / HZ as F64
+		let shift = if mob.kind == SHELL {
+			-15.0
+		} else if mob.kind == DASH {
+			18.0
+		} else {
+			0.0
+		}
+		mob.pos = field.Offset(b.lane, mob.distance, shift)
+		if mob.distance >= b.lane.length {
+			let loss = if mob.kind == KING {
+				5
+			} else if mob.kind == SHELL {
+				2
+			} else {
+				1
+			}
+			mob.hp = 0
+			b.life = math.MaxI64(0, b.life - loss)
+			b.leaks += 1
+			Emit(b, mob.pos, LEAK, loss, 55)
+		}
+	}
+}
+
+fun Fire(b: ^Battle, slot: I64) {
+	let g = b.guards[slot]
+	if g.rank == 0 { return }
+	if g.cooldown > 0 {
+		g.cooldown -= 1
+	}
+	if g.cooldown > 0 { return }
+	let base = field.Plot(slot)
+	let radius = Radius(g.kind, g.rank)
+	var lead = -1.0
+	var index = -1
+	for i in 0..b.mobs.Len() {
+		let unit = b.mobs[i]
+		if unit.hp <= 0 || unit.distance <= lead { continue }
+		if field.Dist2(unit.pos, base) > radius * radius { continue }
+		lead = unit.distance
+		index = i
+	}
+	if index < 0 { return }
+	let target = b.mobs[index]
+	let origin = field.V(base.x, base.y - 61.0)
+	let d = math.Sqrt(field.Dist2(target.pos, origin))
+	let duration = 7 + (d / 21.0) as I64 + if g.kind == EMBER { 7 } else { 0 }
+	b.shots.Push(box Orb{
+		from: origin
+		target: target
+		duration: duration
+		kind: g.kind
+		damage: Power(g.kind, g.rank)
+	})
+	g.face = math.Clamp((target.pos.x - base.x) / 76.0, -1.0, 1.0)
+	g.cooldown = Interval(g.kind, g.rank)
+	g.pop = 10
+}
+
+fun Damage(b: ^Battle, mob: ^Mob, kind: I64, damage: I64) {
+	if mob.hp <= 0 { return }
+	mob.hp -= damage
+	mob.flash = 8
+	b.lastHit = damage
+	if kind == FROST {
+		mob.slow = 110
+	}
+	Emit(b, mob.pos, kind, damage, 33)
+	if mob.hp > 0 { return }
+	let income = Payout(mob.kind)
+	b.coins += income
+	b.kills += 1
+	b.lastPay = income
+	Emit(b, mob.pos, BONUS, income, 50)
+}
+
+fun Resolve(b: ^Battle, shot: ^Orb) {
+	let center = shot.target.pos
+	Damage(b, shot.target, shot.kind, shot.damage)
+	if shot.kind != EMBER { return }
+	for other in b.mobs {
+		if other.id == shot.target.id || other.hp <= 0 { continue }
+		if field.Dist2(other.pos, center) <= 10000.0 {
+			Damage(b, other, EMBER, shot.damage * 2 / 3)
+		}
+	}
+}
+
+internal fun Starfall(b: ^Battle) -> Bool {
+	if b.state != RUNNING || b.skill > 0 || b.mobs.Len() == 0 { return false }
+	b.skill = SKILL_TICKS
+	for mob in b.mobs {
+		Damage(b, mob, STAR, 30 + b.wave * 7)
+	}
+	true
+}
+
+fun AdvanceShots(b: ^Battle) {
+	var kept = 0
+	for i in 0..b.shots.Len() {
+		let shot = b.shots[i]
+		shot.age += 1
+		if shot.age >= shot.duration {
+			Resolve(b, shot)
+		} else {
+			if kept != i {
+				b.shots[kept] = shot
+			}
+			kept += 1
+		}
+	}
+	for b.shots.Len() > kept {
+		_ = b.shots.Pop()
+	}
+}
+
+fun RemoveDefeated(b: ^Battle) {
+	var kept = 0
+	for i in 0..b.mobs.Len() {
+		let mob = b.mobs[i]
+		if mob.hp <= 0 { continue }
+		if kept != i {
+			b.mobs[kept] = mob
+		}
+		kept += 1
+	}
+	for b.mobs.Len() > kept {
+		_ = b.mobs.Pop()
+	}
+}
+
+fun AnimateEffects(b: ^Battle) {
+	for guard in b.guards {
+		if guard.pop > 0 {
+			guard.pop -= 1
+		}
+	}
+	var kept = 0
+	for i in 0..b.fx.Len() {
+		let fx = b.fx[i]
+		fx.age += 1
+		if fx.age >= fx.duration { continue }
+		if kept != i {
+			b.fx[kept] = fx
+		}
+		kept += 1
+	}
+	for b.fx.Len() > kept {
+		_ = b.fx.Pop()
+	}
+}
+
+internal fun Step(b: ^Battle) {
+	if Finished(b) { return }
+	AnimateEffects(b)
+	if b.state != RUNNING { return }
+	b.tick += 1
+	if b.skill > 0 {
+		b.skill -= 1
+	}
+	Spawn(b)
+	Walk(b)
+	for slot in 0..field.PLOTS {
+		Fire(b, slot)
+	}
+	AdvanceShots(b)
+	RemoveDefeated(b)
+	FinishWave(b)
+}

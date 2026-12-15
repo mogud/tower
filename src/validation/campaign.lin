@@ -1,0 +1,27 @@
+//! 无窗口运行完整战役，方便重放和检查每波收支。
+
+import src.game
+
+internal fun Campaign() -> I64 {
+	let b = game.NewBattle()
+	for _ in 0..30000 {
+		if b.state == game.READY {
+			for game.Invest(b) {
+			}
+			_ = game.Start(b)
+		}
+		game.Step(b)
+		if b.skill == 0 && b.mobs.Len() > 5 {
+			_ = game.Starfall(b)
+		}
+		if b.state != game.RUNNING {
+			Println("wave " + I64ToString(b.wave) + " life=" + I64ToString(b.life) + " coins=" + I64ToString(b.coins) + " kills=" + I64ToString(b.kills) + " leaks=" + I64ToString(b.leaks) + " tick=" + I64ToString(b.tick))
+		}
+		if game.Finished(b) { break }
+	}
+	if b.state == game.WON {
+		0
+	} else {
+		1
+	}
+}

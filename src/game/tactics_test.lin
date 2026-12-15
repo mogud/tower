@@ -1,0 +1,80 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+import src.field
+
+fun Dummy(b: ^Battle, kind: I64, distance: F64) -> ^Mob {
+	let m = box Mob{
+		id: b.mobs.Len() + 1
+		kind: kind
+		pos: field.At(b.lane, distance)
+		distance: distance
+		hp: 70
+		maxHp: 70
+		speed: 120.0
+	}
+	b.mobs.Push(m)
+	m
+}
+
+@Test
+fun SlowingAndBoss(t: ^testing.Test) {
+	let b = NewBattle()
+	let normal = Dummy(b, SLIME, 80.0)
+	let boss = Dummy(b, KING, 80.0)
+	Damage(b, normal, FROST, 10)
+	Damage(b, boss, FROST, 10)
+	Walk(b)
+	t.Equal(normal.slow, 109)
+	t.Assert(normal.distance > 81.0 && normal.distance < 81.1)
+	t.Assert(boss.distance > 81.5 && boss.distance < 81.7)
+	for _ in 0..109 {
+		Walk(b)
+	}
+	let before = normal.distance
+	Walk(b)
+	t.Equal(normal.slow, 0)
+	t.Equal(normal.distance, before + 2.0)
+}
+
+@Test
+fun BlastAndDuplicateRewards(t: ^testing.Test) {
+	let b = NewBattle()
+	let lead = Dummy(b, SLIME, 120.0)
+	let near = Dummy(b, SLIME, 75.0)
+	let far = Dummy(b, SLIME, 5.0)
+	let orb = box Orb{
+		from: field.Plot(0)
+		target: lead
+		kind: EMBER
+		duration: 20
+		damage: 25
+	}
+	Resolve(b, orb)
+	t.Equal(lead.hp, 45)
+	t.Equal(near.hp, 54)
+	t.Equal(far.hp, 70)
+	Damage(b, lead, WIND, 50)
+	Damage(b, lead, WIND, 50)
+	t.Equal(b.kills, 1)
+	t.Equal(b.coins, START_COINS + 6)
+}
+
+@Test
+fun TargetAndLifetime(t: ^testing.Test) {
+	let b = NewBattle()
+	t.Assert(Build(b, 0, WIND))
+	let front = Dummy(b, SLIME, 150.0)
+	let back = Dummy(b, DASH, 95.0)
+	Fire(b, 0)
+	t.Equal(b.shots.Len(), 1)
+	let shot = b.shots[0]
+	t.Equal(shot.target.id, front.id)
+	t.Assert(Sell(b, 0))
+	for _ in 0..shot.duration {
+		AdvanceShots(b)
+	}
+	t.Equal(b.shots.Len(), 0)
+	t.Equal(front.hp, 58)
+	t.Equal(back.hp, 70)
+}

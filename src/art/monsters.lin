@@ -1,0 +1,128 @@
+//! 软糖怪用脚下接触点定位，压缩、弹起和眼神随移动方向变化。
+
+import core.math
+import src.game
+import src.graphics as gfx
+import src.field
+import src.model
+
+internal fun Enemy(c: gfx.Canvas, b: ^game.Battle, m: ^game.Mob) {
+	let t = b.tick as F64 / 60.0
+	let agile = m.kind == game.DASH
+	let heavy = m.kind == game.SHELL
+	let king = m.kind == game.KING
+	let phi = m.id as F64 * 42.5 + t * if agile { 11.0 } else { 7.1 }
+	let hop = math.Abs(math.Sin(phi))
+	let size = if king {
+		1.48
+	} else if heavy {
+		1.12
+	} else if agile {
+		0.77
+	} else {
+		0.94
+	}
+	let lean = field.At(b.lane, m.distance + 6.0).x - field.At(b.lane, m.distance).x
+	let y = m.pos.y - size * 17.0 - hop * if agile { 12.0 } else { 5.0 }
+	let x = m.pos.x
+	let s = Sprite{
+		c: c
+		x: x
+		y: y
+		k: size
+	}
+	let dark = if heavy {
+		0x293152
+	} else if agile {
+		0x842d54
+	} else {
+		0x402460
+	}
+	let light = if heavy {
+		0x91a8dd
+	} else if agile {
+		0xff9d73
+	} else if king {
+		0xff95ee
+	} else {
+		0xd28afd
+	}
+	let body = if heavy {
+		0x5965ac
+	} else if agile {
+		0xe74876
+	} else if king {
+		0xbc4dd5
+	} else {
+		0x9052d0
+	}
+	let lightest = if m.slow > 0 {
+		0x8ae9ff
+	} else if m.flash > 3 {
+		0xffedc9
+	} else {
+		light
+	}
+	let ry = 19.4 + hop * 3.2
+	let rx = 24.0 - hop * 1.65
+	c.Oval(x + 2.0, m.pos.y + 3.0, size * (26.0 - hop * 4.0), size * 9.0, 0x85442c, 0.28)
+	for d in [-1.0, 1.0] {
+		let dy = math.Sin(phi) * d * 2.8
+		s.Oval(d * 11.0, 14.0 + dy, 10.4, 6.4, dark)
+		if agile {
+			s.Leaf(13.0 * d, -3.0, 25.0 * d, -13.0 + dy * 3.0, 9.0, 0xffefaf, 0xffb477)
+			s.Leaf(9.0 * d, -10.0, 15.0 * d, -22.0, 6.0, 0xffcc47, 0x903545)
+		}
+		if king {
+			s.Tri(d * 14.0, -3.0, d * 33.0, -24.0, d * 22.0, 6.0, dark)
+			s.Tri(d * 16.0, -6.0, d * 29.0, -19.0, d * 21.0, 1.0, 0xffc659)
+		}
+	}
+	s.Oval(0.0, 0.0, rx + 2.5, ry + 2.5, dark)
+	s.Oval(0.0, -0.75, rx, ry, body)
+	s.Oval(-1.1, -3.5, rx - 1.2, ry - 2.6, lightest)
+	if heavy {
+		s.Oval(0.0, -5.0, rx + 3.0, ry - 1.0, 0x354267)
+		s.Oval(0.0, -7.0, rx, ry - 3.0, 0x8da6cb)
+		s.Oval(-5.0, -12.5, 15.0, 8.5, 0xc6d7e7)
+		s.Oval(0.0, 5.7, 19.0, 10.8, 0x333561)
+		s.Gem(0.0, -11.0, 9.0, 0xffab36, 0xffed77, 0xb46a3a)
+	} else {
+		s.Oval(-8.0, -ry * 0.55, 6.7, 3.1, 0xfbf3ff)
+		s.Dot(0.0, -ry * 0.70, 1.5, 0xfffcf1)
+	}
+	for d in [-1.0, 1.0] {
+		let eye = lean * 0.61 + d * 7.9
+		let ink = if heavy { 0xffe684 } else { dark }
+		s.Oval(eye, 3.5, 3.3, 5.5, ink)
+		s.Dot(eye - 0.9, 1.2, 1.15, 0xffffff)
+		if !heavy {
+			s.Edge(eye - 3.8 * d, -2.0, eye + 3.0 * d, -4.8, 2.2, dark)
+			s.Oval(d * 14.1, 8.4, 3.8, 1.65, 0xff8a9d)
+		}
+	}
+	if king {
+		s.Tri(-14.0, -17.0, 0.0, -41.0, 14.0, -17.0, dark)
+		s.Tri(-13.0, -19.0, 0.0, -37.0, 13.0, -19.0, 0xffd445)
+		for d in [-1.0, 1.0] {
+			s.Tri(d * 14.0, -17.0, d * 18.0, -34.0, 0.0, -17.0, 0xffaf27)
+			s.Dot(d * 18.0, -34.0, 2.7, 0xffe95f)
+		}
+		s.Edge(-13.0, -19.0, 13.0, -19.0, 5.0, 0xffe37a)
+		s.Gem(0.0, -24.0, 6.3, 0xf74588, 0xff99be, 0xc3285a)
+	}
+	if m.slow > 0 {
+		c.Ring(x, m.pos.y + 1.0, 26.0 * size, 9.0 * size, 0xbcffff, 0.95, 2.4)
+		s.Shine(-20.0, 8.0, 5.0)
+		s.Shine(16.0, -10.0, 4.0)
+	}
+	let width = if king { 83.0 } else { 44.0 }
+	let barY = y - if king { 77.0 } else { 33.0 * size }
+	let bar = model.Rect(x - width * 0.5, barY, width, 7.0)
+	c.Fill(bar.Inset(-1.0), 4.5, 0x343346)
+	c.Fill(bar.Inset(0.5), 3.0, 0x72364a)
+	let hp = math.Clamp(m.hp as F64 / m.maxHp as F64, 0.0, 1.0)
+	if hp > 0.001 {
+		c.Fill(model.Rect(bar.x + 1.0, bar.y + 1.0, (width - 2.0) * hp, 5.0), 2.5, if hp < 0.32 { 0xff7551 } else { 0x97ee72 })
+	}
+}

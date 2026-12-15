@@ -1,0 +1,73 @@
+//! 每波由固定的顺序和出场间距构成。第 4、8 波以王冠史莱姆收尾。
+
+import core.math
+import src.field
+
+internal fun Count(wave: I64) -> I64 {
+	6 + wave * 2
+}
+
+internal fun EnemyKind(wave: I64, index: I64) -> I64 {
+	if wave % 4 == 0 && index == Count(wave) - 1 { return KING }
+	if wave >= 3 && (index + 1) % 4 == 0 { return SHELL }
+	if wave >= 2 && (index + 1) % 3 == 0 { return DASH }
+	SLIME
+}
+
+fun Health(wave: I64, kind: I64) -> I64 {
+	let n = wave - 1
+	let base = 34 + n * 14 + n * n * 2
+	if kind == KING { return base * if wave == WAVES { 7 } else { 5 } }
+	if kind == SHELL { return base * 2 }
+	if kind == DASH { return base * 7 / 10 }
+	base
+}
+
+fun Speed(wave: I64, kind: I64) -> F64 {
+	let base = 91.0 + 5.0 * wave as F64
+	if kind == DASH { return base * 1.49 }
+	if kind == SHELL { return base * 0.75 }
+	if kind == KING { return base * 0.65 }
+	base
+}
+
+internal fun Start(b: ^Battle) -> Bool {
+	if b.state != READY || b.wave >= WAVES { return false }
+	b.wave += 1
+	b.spawned = 0
+	b.wait = 0
+	b.state = RUNNING
+	true
+}
+
+fun Spawn(b: ^Battle) {
+	if b.spawned >= Count(b.wave) { return }
+	if b.wait > 0 {
+		b.wait -= 1
+		return
+	}
+	let kind = EnemyKind(b.wave, b.spawned)
+	let hp = Health(b.wave, kind)
+	b.serial += 1
+	b.mobs.Push(box Mob{
+		id: b.serial
+		kind: kind
+		pos: field.At(b.lane, 0.0)
+		hp: hp
+		maxHp: hp
+		speed: Speed(b.wave, kind)
+	})
+	b.spawned += 1
+	b.wait = math.MaxI64(25, 61 - b.wave * 5)
+}
+
+fun FinishWave(b: ^Battle) {
+	if b.life <= 0 {
+		b.state = LOST
+		return
+	}
+	if b.spawned != Count(b.wave) || b.mobs.Len() != 0 { return }
+	b.shots.Clear()
+	b.state = if b.wave == WAVES { WON } else { READY }
+	b.coins += 26 + b.wave * 3
+}

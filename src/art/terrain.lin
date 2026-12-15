@@ -1,0 +1,120 @@
+//! 静态草甸和林间小道。图层只在设备创建或分辨率变化后重新绘制。
+
+import core.math
+import src.field
+import src.graphics as gfx
+import src.model
+
+internal fun Terrain(c: gfx.Canvas, l: ^field.Lane) {
+	let screen = model.Rect(0.0, 0.0, 1440.0, 900.0)
+	c.Shade(screen, 0.0, model.Ramp{
+		a: 0x419e71
+		b: 0x80c868
+		c: 0x93d268
+		d: 0x76bf61
+		e: 0x439955
+	}, true)
+	c.Glow(710.0, 334.0, 671.0, 519.0, 0xecff82, 0.49)
+	c.Glow(355.0, 561.0, 398.0, 292.0, 0xffe670, 0.32)
+	c.Glow(1210.0, 464.0, 377.0, 310.0, 0xe7ff8b, 0.41)
+	for i in 0..245 {
+		let x = Noise(i + 8) * 1440.0
+		let y = Noise(i + 9876) * 900.0
+		let r = 11.0 + 75.0 * Noise(i + 124)
+		let color = if i % 3 == 0 { 0xf8ff9c } else { 0x218f66 }
+		c.Oval(x, y, r, r * 0.48, color, 0.072)
+		c.Oval(x - r * 0.7, y + r * 0.26, r * 0.52, r * 0.32, color, 0.052)
+	}
+	for i in 0..950 {
+		let x = Noise(i * 3 + 723) * 1440.0
+		let y = Noise(i * 3 + 214) * 900.0
+		let r = 0.6 + 1.8 * Noise(i * 7)
+		if i % 5 == 0 {
+			Grass(c, x, y, 0.4 + r * 0.27, false)
+		} else {
+			c.Oval(x, y, r * 1.9, r, if i % 2 == 1 { 0xfffeaa } else { 0x267f50 }, 0.27)
+			if i % 4 == 2 {
+				c.Oval(x + 6.0, y - 3.0, r * 1.1, r * 0.7, 0x23805e, 0.24)
+			}
+		}
+	}
+	Pond(c, 44.0, 803.0, 201.0, 177.0)
+	Pond(c, 1083.0, 34.0, 178.0, 133.0)
+	Trail(c, l)
+	Forest(c)
+	Portal(c)
+	Haven(c)
+}
+
+fun RoadBand(c: gfx.Canvas, l: ^field.Lane, offset: F64, width: F64, color: I64, alpha: F64) {
+	let p = c.Path(l.points[0].x, l.points[0].y + offset)
+	for i in 1..l.points.Len() {
+		let pt = l.points[i]
+		p.To(pt.x, pt.y + offset)
+	}
+	let last = l.points[l.points.Len() - 1]
+	p.Finish(c.Solid(color, alpha), width)
+	c.Dot(last.x, last.y + offset, width * 0.5, color, alpha)
+}
+
+fun Trail(c: gfx.Canvas, l: ^field.Lane) {
+	RoadBand(c, l, 5.0, 127.0, 0x256946, 0.13)
+	RoadBand(c, l, 2.0, 117.0, 0x71b951, 1.0)
+	RoadBand(c, l, 0.0, 108.0, 0xaccf5b, 1.0)
+	RoadBand(c, l, 0.0, 100.0, 0x99ab4d, 1.0)
+	RoadBand(c, l, 0.0, 94.0, 0xd19754, 1.0)
+	RoadBand(c, l, 1.0, 89.0, 0xefbb70, 1.0)
+	RoadBand(c, l, 2.0, 78.0, 0xf7ce83, 1.0)
+	RoadBand(c, l, 2.0, 53.0, 0xffdc92, 0.74)
+	for i in 0..970 {
+		let d = Noise(i + 231) * l.length
+		let center = field.At(l, d)
+		let dir = field.At(l, d + 3.0)
+		let side = if i % 2 == 0 { 1.0 } else { -1.0 }
+		let shift = if i % 5 == 0 { 44.0 + 17.0 * Noise(i + 179) } else { 40.0 * Noise(i + 179) }
+		let x = center.x - (dir.y - center.y) * shift * side / 3.0
+		let y = center.y + (dir.x - center.x) * shift * side / 3.0
+		let r = 1.0 + 3.3 * Noise(i + 4557)
+		if shift >= 44.0 {
+			if i % 3 == 0 {
+				Grass(c, x, y, 0.42 + Noise(i) * 0.5, false)
+			} else {
+				c.Oval(x, y, r * 2.1, r * 1.5, 0xa7cf59, 0.77)
+				c.Oval(x + 3.0, y - 1.0, r, r * 0.65, 0xd7ed74, 0.9)
+			}
+		} else if i % 13 == 2 {
+			c.Oval(x, y, r * 2.45, r * 1.23, 0xbb7d3d, 0.27)
+			c.Oval(x, y - 1.9, r * 2.4, r * 1.27, 0xffe6a6, 0.77)
+		} else {
+			c.Oval(x, y, r * 1.13, r * 0.7, if i % 3 == 1 { 0xffffff } else { 0xd78948 }, 0.25)
+		}
+	}
+}
+
+fun Pond(c: gfx.Canvas, x: F64, y: F64, w: F64, h: F64) {
+	c.Oval(x, y, w + 22.0, h + 22.0, 0x46965b, 0.63)
+	c.Oval(x, y, w + 14.0, h + 14.0, 0xb5da6a, 1.0)
+	c.Oval(x, y, w + 8.0, h + 8.0, 0x498464, 1.0)
+	c.Oval(x, y + 2.0, w + 4.0, h, 0xffdc8e, 1.0)
+	c.Oval(x, y + 6.0, w, h - 3.0, 0x68e2bc, 1.0)
+	c.Oval(x, y + 6.0, w - 12.0, h - 15.0, 0x2dc8b4, 1.0)
+	c.Oval(x, y + 8.0, w - 29.0, h - 25.0, 0x20a6aa, 1.0)
+	c.Ring(x, y + 6.0, w - 6.0, h - 11.0, 0xe6ffde, 0.64, 2.5)
+	for i in 0..50 {
+		let theta = Noise(193 + i) * math.TAU
+		let r = Noise(i + 911) * 0.83
+		let px = x + math.Cos(theta) * w * r
+		let py = y + math.Sin(theta) * h * r
+		c.Stroke(px, py, px + Noise(i) * 21.0 + 6.0, py, 0xbbfff0, 0.35, 2.8)
+	}
+	for i in 0..5 {
+		let dx = x + (Noise(i + 13) - 0.4) * w * 1.38
+		let dy = y + (Noise(i + 4) - 0.45) * h
+		c.Oval(dx, dy + 4.0, 21.0, 13.0, 0x196e68, 0.4)
+		c.Oval(dx, dy, 21.0, 13.0, 0x8cd85c, 1.0)
+		c.Triangle(dx, dy, dx + 17.0, dy - 10.0, dx + 23.0, dy - 1.0, 0x2dc8b4)
+		if i % 2 == 0 {
+			Blossom(c, dx - 5.0, dy - 3.0, 6.0, 0xffc1ea)
+		}
+	}
+}

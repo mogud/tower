@@ -1,0 +1,93 @@
+//! 从第一波开始正常结算到指定镜头，截图与窗口共用同一个绘制入口。
+
+import src.graphics as gfx
+import src.client
+import src.game
+import src.view
+
+fun ReachWave(s: ^client.Session, goal: I64) -> Bool {
+	let b = s.battle
+	for _ in 0..30000 {
+		if b.state == game.READY {
+			for game.Invest(b) {
+			}
+			client.Activate(s, client.GO)
+			if b.wave == goal { return true }
+		}
+		client.Advance(s, 1.0 / 60.0)
+		if b.mobs.Len() > 5 && b.skill == 0 {
+			client.Activate(s, client.GO)
+		}
+		if game.Finished(b) { return b.state == game.WON && goal > game.WAVES }
+	}
+	false
+}
+
+fun Stage(s: ^client.Session, mode: String) -> Bool {
+	if mode == "ready" || mode == "help" || mode == "shop" || mode == "pause" || mode == "build" {
+		if mode == "help" {
+			client.Key(s, 112)
+		}
+		if mode == "shop" {
+			client.Activate(s, client.PLOT + 2)
+		}
+		if mode == "pause" {
+			client.Key(s, 80)
+		}
+		if mode == "build" {
+			client.Key(s, 51)
+			client.Move(s, 511.0, 550.0)
+		}
+	} else if mode == "won" {
+		if !ReachWave(s, game.WAVES + 1) { return false }
+	} else if mode == "lost" {
+		for _ in 0..15000 {
+			if s.battle.state == game.READY {
+				client.Activate(s, client.GO)
+			}
+			client.Advance(s, 1.0 / 60.0)
+			if game.Finished(s.battle) { break }
+		}
+		if s.battle.state != game.LOST { return false }
+	} else if mode == "demo" {
+		s.demo = true
+		for _ in 0..375 {
+			client.Advance(s, 1.0 / 60.0)
+		}
+		if s.patch.id == 0 { return false }
+	} else {
+		if !ReachWave(s, 4) { return false }
+		for _ in 0..498 {
+			client.Advance(s, 1.0 / 60.0)
+		}
+		if mode == "patch" || mode == "bloom" {
+			client.Key(s, 116)
+			if s.patch.id == 0 { return false }
+		}
+		for _ in 0..72 {
+			client.Advance(s, 1.0 / 60.0)
+		}
+		if mode == "patch" {
+			client.Activate(s, client.PATCH)
+		}
+	}
+	client.Advance(s, 0.18)
+	true
+}
+
+internal fun Snapshot(dev: gfx.Device, s: ^client.Session, name: String, mode: String) -> I64 {
+	if !Stage(s, mode) {
+		Println("Cannot reach scene " + mode)
+		return 5
+	}
+	let image = gfx.Bitmap(dev, 1440, 900)
+	defer image.Dispose()
+	if !image.canvas.Valid() { return 6 }
+	let cache = view.NewCache()
+	defer view.Drop(cache)
+	if !view.Draw(image.canvas, s, cache, 1440, 900) || !image.Save(name) {
+		return 7
+	}
+	Println(name + "  wave=" + I64ToString(s.battle.wave) + " mobs=" + I64ToString(s.battle.mobs.Len()) + " tick=" + I64ToString(s.battle.tick))
+	0
+}

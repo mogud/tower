@@ -1,0 +1,27 @@
+//! 切换时由现有守卫发出一圈花瓣，动作结束后仍保留状态标记。
+
+import core.math
+import src.graphics as gfx
+import src.field
+
+internal fun Ripple(c: gfx.Canvas, p: field.Vec, age: F64, active: Bool) {
+	let progress = age / 0.87
+	if progress >= 1.0 { return }
+	let fade = 1.0 - progress
+	let radius = 46.0 + 83.0 * (1.0 - fade * fade)
+	let color = if active { 0xffb5dc } else { 0x95ffe1 }
+	c.Ring(p.x, p.y - 25.0, radius, radius * 0.58, color, fade * 0.93, 5.5 * fade)
+	c.Ring(p.x, p.y - 25.0, radius + 5.0, radius * 0.58 + 4.0, 0xffface, fade * 0.95, 2.2)
+	for j in 0..14 {
+		let u = j as F64 * math.TAU / 14.0 + progress * 0.4 + p.x
+		let d = radius * (0.65 + 0.45 * Noise(j + 13))
+		let x = p.x + math.Cos(u) * d
+		let y = p.y - 31.0 + math.Sin(u) * d * 0.75 - progress * 65.0
+		if j % 2 == 0 {
+			Spark(c, x, y, 12.0 * fade, 0xffffbe, 1.0)
+		} else {
+			c.Oval(x, y, 6.5 * fade, 3.7 * fade, color, 0.91)
+			c.Dot(x + 2.0, y, 1.8 * fade, 0xfffff6, 0.94)
+		}
+	}
+}

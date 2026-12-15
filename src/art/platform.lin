@@ -1,0 +1,79 @@
+//! 建造点与守卫塔基。等级星、目标方向和花期光环直接读取实战状态。
+
+import core.math
+import src.field
+import src.game
+import src.graphics as gfx
+import src.model
+
+internal fun Platform(c: gfx.Canvas, p: field.Vec, g: ^game.Guard, t: F64, hot: Bool, selecting: Bool, bloom: Bool) {
+	let x = p.x
+	let y = p.y
+	let occupied = g.rank > 0
+	let radius = if occupied { 50.0 } else { 42.0 }
+	let arc = if occupied { 28.0 } else { 27.0 }
+	let focus = hot || selecting
+	if focus {
+		c.Glow(x, y, radius + 47.0, arc + 41.0, 0xffeb6c, 0.82)
+		c.Ring(x, y + 1.0, radius + 8.0, arc + 10.0, 0xfffce0, 0.91, 3.0)
+	}
+	c.Oval(x + 3.0, y + 11.0, radius + 9.0, arc + 4.0, 0x205332, 0.26)
+	c.Oval(x, y + 6.0, radius + 2.0, arc + 3.0, 0x365739, 1.0)
+	c.Oval(x, y + 5.0, radius, arc + 1.0, 0x917045, 1.0)
+	for i in 0..5 {
+		let theta = 0.36 + i as F64 * 0.59
+		let u = x + math.Cos(theta) * radius
+		let v = y + math.Sin(theta) * arc
+		c.Line(u, v - 2.0, u, v + 7.0, 0x664933, 0.86, 2.3)
+	}
+	c.Oval(x, y - 3.0, radius, arc + 0.5, 0xe9bc73, 1.0)
+	c.Ring(x, y - 3.0, radius - 2.2, arc - 1.5, 0xffe9a3, 1.0, 3.6)
+	c.Oval(x, y - 3.5, radius - 7.0, arc - 5.0, if occupied { 0x7c572f } else { 0xa57543 }, 1.0)
+	c.Oval(x, y - 1.0, radius - 8.0, arc - 6.5, if occupied { 0xb57c41 } else { 0xf7cf86 }, 1.0)
+	Grass(c, x - radius * 0.83, y + 20.0, 0.86, true)
+	Grass(c, x + radius * 0.84, y + 19.0, 0.71, false)
+	if !occupied {
+		let a = if focus { 1.0 + 0.07 * math.Sin(t * 7.0) } else { 1.0 }
+		let length = 10.0 * a
+		let col = if focus { 0xfff9bd } else { 0xfff6d1 }
+		for i in 0..2 {
+			let w = if i == 0 { 12.0 } else { 7.0 }
+			let color = if i == 0 { 0x986d3e } else { col }
+			c.Stroke(x - length, y - 1.0, x + length, y - 1.0, color, 1.0, w)
+			c.Stroke(x, y - length - 1.0, x, y + length - 1.0, color, 1.0, w)
+		}
+		return
+	}
+	let col = Accent(g.kind)
+	c.Fill(model.Rect(x - 31.0, y - 28.0, 62.0, 30.0), 11.0, 0x49372c)
+	c.Fill(model.Rect(x - 28.0, y - 26.0, 56.0, 24.0), 9.0, 0x995b32)
+	c.Oval(x, y - 21.0, 39.0, 15.0, 0x372f28, 1.0)
+	c.Oval(x, y - 23.5, 37.0, 13.5, 0xcf9559, 1.0)
+	c.Oval(x, y - 26.0, 34.0, 11.0, col, 1.0)
+	c.Oval(x, y - 25.0, 31.0, 8.0, 0x386655, 1.0)
+	let scale = 1.0 + (g.rank - 1) as F64 * 0.066
+	let hit = math.Sin(g.pop as F64 * math.PI / 11.0)
+	let bob = math.Sin(t * 3.8 + x) * 2.3 - hit * 4.0
+	if bloom {
+		c.Glow(x, y - 48.0, 81.0, 84.0, 0xffc031, 0.63)
+		c.Ring(x, y - 26.0, 45.0, 16.0, 0xffef6d, 0.88, 3.0)
+	}
+	Guardian(c, g.kind, x, y - 56.0 * scale + bob, scale + hit * 0.045, t + x, g.face)
+	if bloom {
+		for i in 0..4 {
+			let angle = t * 2.2 + i as F64 * 1.5708
+			let u = x + 52.0 * math.Cos(angle)
+			let v = y - 51.0 + 39.0 * math.Sin(angle)
+			Blossom(c, u, v, 4.1, 0xffc6da)
+			Spark(c, u - 8.0, v - 8.0, 5.6, 0xfffbad, 1.0)
+		}
+	}
+	let n = g.rank
+	let w = 11.0 + n as F64 * 17.0
+	let label = model.Rect(x - w * 0.5, y - 5.0, w, 20.0)
+	c.Fill(label, 10.0, 0x283f38)
+	c.Outline(label, 10.0, 0xf6ce76, 1.0, 1.8)
+	for i in 0..n {
+		Star(c, x + (i as F64 - (n - 1) as F64 * 0.5) * 17.0, y + 4.6, 8.0, 0xffde50)
+	}
+}

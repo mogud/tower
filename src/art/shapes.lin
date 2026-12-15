@@ -1,0 +1,57 @@
+//! 整个关卡和单位共享的手绘形状。只从序号计算噪声，重建图层不会改变美术。
+
+import core.math
+import src.graphics as gfx
+
+fun Noise(n: I64) -> F64 {
+	let k = (n * 3433 + 1987) % 65521
+	((k * k * 7831 + k * 2371 + 8957) % 65521) as F64 / 65521.0
+}
+
+internal fun Spark(c: gfx.Canvas, x: F64, y: F64, r: F64, color: I64, alpha: F64) {
+	let d = r * 0.22
+	let p = c.Path(x, y - r)
+	p.Cubic(x + d, y - d, x + d, y - d, x + 0.85 * r, y)
+	p.Cubic(x + d, y + d, x + d, y + d, x, y + r)
+	p.Cubic(x - d, y + d, x - d, y + d, x - 0.85 * r, y)
+	p.Cubic(x - d, y - d, x - d, y - d, x, y - r)
+	p.Finish(c.Solid(color, alpha), 0.0)
+}
+
+internal fun Star(c: gfx.Canvas, x: F64, y: F64, r: F64, color: I64) {
+	let path = c.Path(x, y - r)
+	for i in 1..10 {
+		let t = math.TAU * i as F64 / 10.0
+		let k = if i % 2 == 1 { r * 0.52 } else { r }
+		path.To(x + k * math.Sin(t), y - k * math.Cos(t))
+	}
+	path.Finish(c.Solid(color, 1.0), 0.0)
+}
+
+// 一片二色叶。以茎为原点，叶尖方向和宽度独立控制。
+internal fun Leaf(c: gfx.Canvas, x: F64, y: F64, dx: F64, dy: F64, width: F64, light: I64, shade: I64) {
+	let d = math.Sqrt(dx * dx + dy * dy)
+	if d < 0.1 { return }
+	let nx = -dy * width / d
+	let ny = dx * width / d
+	let a = c.Path(x, y)
+	a.Cubic(x + nx, y + ny, x + 0.6 * dx + nx, y + 0.6 * dy + ny, x + dx, y + dy)
+	a.Cubic(x + dx * 0.5 - nx * 0.8, y + dy * 0.5 - ny * 0.8, x - nx, y - ny, x, y)
+	a.Finish(c.Solid(shade, 1.0), 0.0)
+	let b = c.Path(x, y)
+	b.Cubic(x + nx, y + ny, x + 0.6 * dx + nx, y + 0.6 * dy + ny, x + dx, y + dy)
+	b.To(x + dx * 0.45, y + dy * 0.45)
+	b.Finish(c.Solid(light, 1.0), 0.0)
+}
+
+internal fun Gem(c: gfx.Canvas, x: F64, y: F64, r: F64, col: I64, light: I64, bottom: I64) {
+	let w = r * 0.76
+	let p = c.Path(x, y - r)
+	p.To(x + w, y)
+	p.To(x, y + r)
+	p.To(x - w, y)
+	p.Finish(c.Solid(bottom, 1.0), 0.0)
+	c.Triangle(x, y - r, x + w, y, x - w, y, col)
+	c.Triangle(x, y - r, x, y, x - w, y, light)
+	c.Triangle(x, y + r, x, y, x + w, y, col)
+}

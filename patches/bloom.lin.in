@@ -1,0 +1,9 @@
+//! 花期补丁。在下一次攻击结算时提升威力，击败小怪时额外获得三枚金币。
+
+pub fun Power(base: I64) -> I64 {
+	base + base / 2
+}
+
+pub fun Bounty(base: I64) -> I64 {
+	base + 3
+}

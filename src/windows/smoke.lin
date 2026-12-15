@@ -1,0 +1,89 @@
+//! 使用隐藏的真实 HWND 和渲染目标。只向自己的窗口过程传参，无需系统鼠标或键盘。
+@file:Unsafe
+
+import std.time
+import src.client
+import src.game
+
+fun Coords(h: ^Host, x: F64, y: F64) -> I64 {
+	let f = client.Fit(h.width, h.height)
+	let u = (x * f.scale + f.x + 0.5) as I64
+	let v = (y * f.scale + f.y + 0.5) as I64
+	v << 16 | u
+}
+
+fun Click(hwnd: I64, h: ^Host, id: I64) {
+	let r = client.Area(id, h.s.slot)
+	let pos = Coords(h, r.Cx(), r.Cy())
+	_ = WindowProc(hwnd, WM_LBUTTONDOWN, 0, pos)
+	_ = WindowProc(hwnd, WM_LBUTTONUP, 0, pos)
+}
+
+fun SmokeTest(hwnd: I64, h: ^Host) -> I64 {
+	let s = h.s
+	let b = s.battle
+	let started = time.NowNanos()
+	for id in client.CLICK..client.CHIME + 1 {
+		if h.sounds.clips[id] == 0 { return 30 }
+	}
+	if !Paint(hwnd, h) { return 31 }
+	if positionWindow(hwnd, 0, 0, 0, 1024, 690, 0x16) == 0 || !Paint(hwnd, h) {
+		return 32
+	}
+	_ = WindowProc(hwnd, WM_LBUTTONDOWN, 0, Coords(h, 105.0, 817.0))
+	_ = WindowProc(hwnd, WM_MOUSEMOVE, 0, Coords(h, 195.0, 320.0))
+	_ = WindowProc(hwnd, WM_LBUTTONUP, 0, Coords(h, 195.0, 320.0))
+	if b.guards[0].rank != 1 || b.coins != 120 { return 33 }
+	_ = WindowProc(hwnd, WM_LBUTTONDOWN, 0, Coords(h, 195.0, 297.0))
+	_ = WindowProc(hwnd, WM_LBUTTONUP, 0, Coords(h, 195.0, 297.0))
+	if s.slot != 0 || !Paint(hwnd, h) { return 34 }
+	Click(hwnd, h, client.LEVEL)
+	if b.guards[0].rank != 2 || b.coins != 60 { return 35 }
+	Click(hwnd, h, client.GO)
+	if b.state != game.RUNNING { return 36 }
+	for _ in 0..12 {
+		client.Advance(s, 0.1)
+		if !Paint(hwnd, h) { return 37 }
+	}
+	let tick = b.tick
+	if tick != 72 || b.mobs.Len() == 0 { return 38 }
+	Click(hwnd, h, client.PAUSE)
+	client.Advance(s, 0.2)
+	if s.panel != client.PAUSE || b.tick != tick || !Paint(hwnd, h) { return 39 }
+	Click(hwnd, h, client.ACCEPT)
+	_ = WindowProc(hwnd, WM_KEYDOWN, 116, 0)
+	if s.patch.id != 1 || s.patch.functions != 2 || game.Power(game.WIND, 2) != 36 {
+		return 40
+	}
+	if b.tick != tick || b.guards[0].rank != 2 || s.panel != 0 { return 41 }
+	for _ in 0..12 {
+		client.Advance(s, 0.1)
+		if !Paint(hwnd, h) { return 42 }
+	}
+	Click(hwnd, h, client.PATCH)
+	if s.panel != client.PATCH || !Paint(hwnd, h) { return 43 }
+	_ = WindowProc(hwnd, WM_KEYDOWN, 117, 0)
+	if s.patch.id != 0 || s.panel != 0 || game.Power(game.WIND, 2) != 24 {
+		return 44
+	}
+	DropTarget(h)
+	if !Paint(hwnd, h) { return 45 }
+	Click(hwnd, h, client.HELP)
+	if s.panel != client.HELP || !Paint(hwnd, h) { return 46 }
+	Click(hwnd, h, client.DISMISS)
+	Click(hwnd, h, client.SPEED)
+	Click(hwnd, h, client.AUDIO)
+	// 强化后的守卫可能刚好清空了场上怪物，等待下一个目标。
+	for _ in 0..60 {
+		if b.mobs.Len() > 0 { break }
+		client.Advance(s, 1.0 / 60.0)
+	}
+	Click(hwnd, h, client.GO)
+	if s.speed != 2 || s.sound || b.skill == 0 { return 47 }
+	for _ in 0..6 {
+		client.Advance(s, 0.05)
+		if !Paint(hwnd, h) { return 48 }
+	}
+	Println("PASS: Win32/Direct2D frames=" + I64ToString(h.frames) + " time=" + I64ToString(time.ElapsedNanos(started) / 1000000) + "ms, drag, upgrade, pause, F5/F6, resize, redraw, skill")
+	0
+}

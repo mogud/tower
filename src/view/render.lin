@@ -1,0 +1,138 @@
+//! 主窗口和 PNG 快照共享绘制入口。缓存与具体 Direct2D 渲染目标配对。
+
+import core.math
+import src.graphics as gfx
+import src.model
+import src.field
+import src.client
+import src.game
+import src.art
+
+internal struct Cache {
+	background: gfx.Tile
+	size: I64 = 0
+}
+
+internal fun NewCache() -> ^Cache {
+	box Cache{ background: gfx.EmptyTile() }
+}
+
+internal fun Drop(cache: ^Cache) {
+	cache.background.Dispose()
+	cache.background = gfx.EmptyTile()
+	cache.size = 0
+}
+
+fun Prepare(c: gfx.Canvas, s: ^client.Session, cache: ^Cache, scale: F64) {
+	let width = math.MaxI64(1440, math.MinI64(2880, (scale * 1440.0) as I64))
+	if cache.size == width && cache.background.Valid() { return }
+	Drop(cache)
+	let k = width as F64 / 1440.0
+	let layer = c.Layer(width as F64, 900.0 * k)
+	defer layer.Dispose()
+	if !layer.Valid() { return }
+	layer.Begin()
+	layer.Transform(k, 0.0, 0.0)
+	art.Terrain(layer, s.battle.lane)
+	if layer.End() >= 0 {
+		cache.background = layer.ToBitmap()
+		cache.size = width
+	}
+}
+
+struct View {
+	c: gfx.Canvas
+	s: ^client.Session
+	b: ^game.Battle
+	t: F64
+}
+
+internal fun Draw(c: gfx.Canvas, s: ^client.Session, cache: ^Cache, w: I64, h: I64) -> Bool {
+	let f = client.Fit(w, h)
+	Prepare(c, s, cache, f.scale)
+	let v = View{
+		c: c
+		s: s
+		b: s.battle
+		t: s.time
+	}
+	c.Begin()
+	c.Transform(1.0, 0.0, 0.0)
+	c.Fill(model.Rect(0.0, 0.0, w as F64 + 1.0, h as F64 + 1.0), 0.0, 0x102e30)
+	c.Transform(f.scale, f.x, f.y)
+	let full = model.Rect(0.0, 0.0, 1440.0, 900.0)
+	c.Clip(full)
+	if cache.background.Valid() {
+		c.Blit(cache.background, full, 1.0)
+	} else {
+		art.Terrain(c, s.battle.lane)
+	}
+	v.Board()
+	v.Hud()
+	v.Overlay()
+	c.Unclip()
+	c.End() >= 0
+}
+
+def View {
+	fun Range(self, i: I64, kind: I64, rank: I64) {
+		let p = field.Plot(i)
+		let radius = game.Radius(kind, rank)
+		let tint = art.Accent(kind)
+		let c = self.c
+		c.Dot(p.x, p.y, radius, 0x205355, 0.13)
+		c.Dot(p.x, p.y, radius, tint, 0.14)
+		c.Ring(p.x, p.y, radius, radius, 0x14403c, 0.52, 4.0)
+		c.Ring(p.x, p.y, radius, radius, 0xf9ffdb, 0.95, 2.0)
+		for n in 0..48 {
+			let theta = n as F64 * math.TAU / 48.0 + self.t * 0.13
+			c.Dot(p.x + radius * math.Cos(theta), p.y + radius * math.Sin(theta), 3.5, 0xffffd0, 0.92)
+		}
+	}
+
+	fun Board(self) {
+		let s = self.s
+		let c = self.c
+		let b = self.b
+		let hot = s.hot - client.PLOT
+		let build = if s.down >= client.CARD && s.down < client.CARD + 3 { s.down - client.CARD } else { s.card }
+		art.Breeze(c, b, self.t, s.patch.id != 0)
+		if s.slot >= 0 {
+			let g = b.guards[s.slot]
+			if g.rank > 0 {
+				self.Range(s.slot, g.kind, g.rank)
+			} else if s.hot >= client.CARD && s.hot < client.CARD + 3 {
+				self.Range(s.slot, s.hot - client.CARD, 1)
+			}
+		} else if hot >= 0 && hot < field.PLOTS && s.panel == 0 {
+			let g = b.guards[hot]
+			if g.rank > 0 {
+				self.Range(hot, g.kind, g.rank)
+			} else if build >= 0 {
+				self.Range(hot, build, 1)
+			}
+		}
+		for i in 0..field.PLOTS {
+			let g = b.guards[i]
+			let p = field.Plot(i)
+			art.Platform(c, p, g, self.t, i == hot || s.slot == i, build >= 0 && g.rank == 0, s.patch.id != 0)
+			if g.rank > 0 && s.burst > 0.0 {
+				art.Ripple(c, p, client.HIGHLIGHT - s.burst, s.patch.id != 0)
+			}
+			if build >= 0 && i == hot && g.rank == 0 {
+				art.Guardian(c, build, p.x, p.y - 49.0, 0.85, self.t, 0.0)
+			}
+		}
+		for mob in b.mobs {
+			if mob.hp > 0 {
+				art.Enemy(c, b, mob)
+			}
+		}
+		for shot in b.shots {
+			art.Orb(c, shot)
+		}
+		for fx in b.fx {
+			art.Effect(c, fx)
+		}
+	}
+}

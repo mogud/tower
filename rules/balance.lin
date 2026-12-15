@@ -1,0 +1,9 @@
+//! 可热更的战斗规则。接口仅传递整数，局内状态始终由原生模拟持有。
+
+pub fun Power(base: I64) -> I64 {
+	base
+}
+
+pub fun Bounty(base: I64) -> I64 {
+	base
+}

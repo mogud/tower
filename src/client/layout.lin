@@ -1,0 +1,116 @@
+//! 所有坐标按 1440×900 的设计尺寸计算，鼠标和绘制共享同一次布局。
+
+import core.math
+import src.model
+import src.field
+
+internal const PATCH: I64 = 1
+internal const SPEED: I64 = 2
+internal const HELP: I64 = 3
+internal const AUDIO: I64 = 4
+internal const PAUSE: I64 = 5
+internal const GO: I64 = 6
+internal const CARD: I64 = 10
+internal const PLOT: I64 = 20
+internal const LEVEL: I64 = 30
+internal const SELL: I64 = 31
+internal const DISMISS: I64 = 32
+internal const ACCEPT: I64 = 33
+internal const RESTART: I64 = 34
+internal const TOUR: I64 = 35
+internal const PANEL: I64 = 36
+internal const SWITCH: I64 = 37
+
+internal struct Viewport {
+	internal x: F64
+	internal y: F64
+	internal scale: F64
+}
+
+internal fun Fit(w: I64, h: I64) -> Viewport {
+	let scale = math.Max(0.01, math.Min(w as F64 / 1440.0, h as F64 / 900.0))
+	Viewport{
+		x: (w as F64 - 1440.0 * scale) * 0.5
+		y: (h as F64 - 900.0 * scale) * 0.5
+		scale: scale
+	}
+}
+
+internal fun Card(kind: I64) -> model.Box {
+	model.Rect(27.0 + kind as F64 * 213.0, 769.0, 199.0, 105.0)
+}
+
+internal fun Shop(index: I64) -> model.Box {
+	let p = field.Plot(index)
+	let x = if p.x > 994.0 { p.x - 372.0 } else { p.x + 74.0 }
+	model.Rect(x, math.Clamp(p.y - 145.0, 126.0, 501.0), 298.0, 225.0)
+}
+
+internal fun Dialog() -> model.Box {
+	model.Rect(434.0, 211.0, 572.0, 476.0)
+}
+
+internal fun Area(id: I64, slot: I64) -> model.Box {
+	if id == PATCH { return model.Rect(925.0, 25.0, 170.0, 61.0) }
+	if id == SPEED { return model.Rect(1110.0, 25.0, 81.0, 61.0) }
+	if id >= HELP && id <= PAUSE {
+		return model.Rect(1205.0 + (id - HELP) as F64 * 73.0, 25.0, 61.0, 61.0)
+	}
+	if id == GO { return model.Rect(1153.0, 778.0, 258.0, 87.0) }
+	if id >= CARD && id < CARD + 3 { return Card(id - CARD) }
+	if id == SWITCH { return model.Rect(675.0, 777.0, 450.0, 90.0) }
+	if id == TOUR { return model.Rect(575.0, 98.0, 290.0, 38.0) }
+	if id == LEVEL || id == SELL {
+		let shop = Shop(slot)
+		if id == LEVEL {
+			return model.Rect(shop.x + 17.0, shop.Bottom() - 70.0, 147.0, 53.0)
+		}
+		return model.Rect(shop.x + 175.0, shop.Bottom() - 70.0, 106.0, 53.0)
+	}
+	let modal = Dialog()
+	if id == DISMISS {
+		return model.Rect(modal.Right() - 65.0, modal.y + 20.0, 44.0, 44.0)
+	}
+	if id == ACCEPT {
+		return model.Rect(modal.x + 40.0, modal.Bottom() - 104.0, modal.w - 80.0, 66.0)
+	}
+	if id == RESTART {
+		return model.Rect(modal.x + 40.0, modal.Bottom() - 185.0, modal.w - 80.0, 62.0)
+	}
+	model.Rect(0.0, 0.0, 0.0, 0.0)
+}
+
+internal fun Hit(s: ^Session, x: F64, y: F64) -> I64 {
+	if s.panel != 0 {
+		if Area(ACCEPT, 0).Contains(x, y) { return ACCEPT }
+		if s.panel == PAUSE && Area(RESTART, 0).Contains(x, y) { return RESTART }
+		if s.panel != GO && Area(DISMISS, 0).Contains(x, y) { return DISMISS }
+		if Dialog().Contains(x, y) { return PANEL }
+		return 0
+	}
+	if (s.demo || CanTour(s)) && Area(TOUR, 0).Contains(x, y) { return TOUR }
+	if s.slot >= 0 && s.battle.guards[s.slot].rank > 0 {
+		if Area(LEVEL, s.slot).Contains(x, y) { return LEVEL }
+		if Area(SELL, s.slot).Contains(x, y) { return SELL }
+		if Shop(s.slot).Contains(x, y) { return PANEL }
+	}
+	if (s.burst > 0.0 || s.card < 0 && (s.slot < 0 || s.battle.guards[s.slot].rank > 0)) && Area(SWITCH, 0).Contains(x, y) {
+		return SWITCH
+	}
+	for id in PATCH..GO + 1 {
+		if Area(id, 0).Contains(x, y) { return id }
+	}
+	for kind in 0..3 {
+		if Card(kind).Contains(x, y) { return CARD + kind }
+	}
+	for i in 0..field.PLOTS {
+		let p = field.Plot(i)
+		let occupied = s.battle.guards[i].rank > 0
+		let w = if occupied { 65.0 } else { 54.0 }
+		let h = if occupied { 82.0 } else { 42.0 }
+		let a = (x - p.x) / w
+		let b = (y - p.y + if occupied { 39.0 } else { 0.0 }) / h
+		if a * a + b * b <= 1.0 { return PLOT + i }
+	}
+	0
+}

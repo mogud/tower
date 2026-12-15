@@ -1,0 +1,119 @@
+//! 战斗只接受整数帧和玩家指令，无窗口与系统时钟依赖。
+
+import src.field
+
+internal const HZ: I64 = 60
+internal const WAVES: I64 = 8
+internal const START_COINS: I64 = 180
+internal const MAX_LIFE: I64 = 12
+internal const READY: I64 = 0
+internal const RUNNING: I64 = 1
+internal const WON: I64 = 2
+internal const LOST: I64 = 3
+internal const SKILL_TICKS: I64 = 840
+
+internal const WIND: I64 = 0
+internal const FROST: I64 = 1
+internal const EMBER: I64 = 2
+internal const STAR: I64 = 3
+internal const BONUS: I64 = 4
+internal const LEAK: I64 = 5
+internal const BUILD: I64 = 6
+
+internal const SLIME: I64 = 0
+internal const DASH: I64 = 1
+internal const SHELL: I64 = 2
+internal const KING: I64 = 3
+
+internal struct Guard {
+	internal kind: I64 = -1
+	internal rank: I64 = 0
+	internal investment: I64 = 0
+	internal cooldown: I64 = 0
+	internal pop: I64 = 0
+	internal face: F64 = 0.0
+}
+
+internal struct Mob {
+	internal id: I64
+	internal kind: I64
+	internal pos: field.Vec
+	internal hp: I64
+	internal maxHp: I64
+	internal distance: F64 = 0.0
+	internal speed: F64
+	internal slow: I64 = 0
+	internal flash: I64 = 0
+}
+
+internal struct Orb {
+	internal from: field.Vec
+	internal target: ^Mob
+	internal kind: I64
+	internal age: I64 = 0
+	internal duration: I64
+	damage: I64
+}
+
+internal struct Effect {
+	internal pos: field.Vec
+	internal kind: I64
+	internal amount: I64
+	internal age: I64 = 0
+	internal duration: I64
+}
+
+internal struct Battle {
+	internal lane: ^field.Lane
+	internal guards: List[^Guard]
+	internal mobs: List[^Mob]
+	internal shots: List[^Orb]
+	internal fx: List[^Effect]
+	internal state: I64 = READY
+	internal wave: I64 = 0
+	internal life: I64 = MAX_LIFE
+	internal coins: I64 = START_COINS
+	internal tick: I64 = 0
+	internal kills: I64 = 0
+	internal leaks: I64 = 0
+	internal spawned: I64 = 0
+	internal skill: I64 = 0
+	internal lastHit: I64 = 0
+	internal lastPay: I64 = 0
+	wait: I64 = 0
+	serial: I64 = 0
+}
+
+internal fun NewBattle() -> ^Battle {
+	let guards: List[^Guard] = []
+	for i in 0..field.PLOTS {
+		if i == 2 {
+			guards.Push(box Guard{ kind: WIND; rank: 1; investment: Cost(WIND) })
+		} else {
+			guards.Push(box Guard{})
+		}
+	}
+	let mobs: List[^Mob] = []
+	let shots: List[^Orb] = []
+	let fx: List[^Effect] = []
+	box Battle{
+		lane: field.Meadow()
+		guards: guards
+		mobs: mobs
+		shots: shots
+		fx: fx
+	}
+}
+
+internal fun Finished(b: ^Battle) -> Bool {
+	b.state == LOST || b.state == WON
+}
+
+fun Emit(b: ^Battle, pos: field.Vec, kind: I64, value: I64, duration: I64) {
+	b.fx.Push(box Effect{
+		pos: pos
+		kind: kind
+		amount: value
+		duration: duration
+	})
+}

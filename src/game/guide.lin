@@ -1,0 +1,18 @@
+//! 演示使用与玩家完全相同的交易和技能接口，不附加金币或伤害。
+
+import src.field
+
+internal fun Invest(b: ^Battle) -> Bool {
+	let order: Array[I64, 8] = [0, 5, 3, 4, 7, 1, 6, 2]
+	let kinds: Array[I64, 8] = [WIND, WIND, WIND, EMBER, WIND, FROST, EMBER, FROST]
+	for i in 0..field.PLOTS {
+		let slot = order[i]
+		if b.guards[slot].rank == 0 { return Build(b, slot, kinds[slot]) }
+	}
+	for rank in 1..MAX_RANK {
+		for slot in [2, 3, 5, 0, 4, 6, 7, 1] {
+			if b.guards[slot].rank == rank { return Upgrade(b, slot) }
+		}
+	}
+	false
+}

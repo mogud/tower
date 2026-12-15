@@ -1,0 +1,143 @@
+//! 深色木牌、亮色卡片及手绘图标。
+
+import core.math
+import src.graphics as gfx
+import src.model
+import src.client
+import src.art
+
+const INK: I64 = 0x173939
+const PAPER: I64 = 0xfff4ce
+const GOLD: I64 = 0xffdb69
+const MINT: I64 = 0x94f5bd
+
+fun Shift(r: model.Box, x: F64, y: F64) -> model.Box {
+	model.Rect(r.x + x, r.y + y, r.w, r.h)
+}
+
+fun Chip(c: gfx.Canvas, r: model.Box, radius: F64, hot: Bool) {
+	c.Tint(Shift(r.Inset(-2.0), 0.0, 4.0), radius + 2.0, 0x112e28, 0.38)
+	c.Fill(r.Inset(-2.0), radius + 2.0, 0x103831)
+	c.Shade(r, radius, model.Blend(if hot { 0x3c7062 } else { 0x28594e }, 0x173735), true)
+	c.Outline(r.Inset(1.0), radius - 1.0, if hot { 0xffea91 } else { 0x93bea0 }, 0.82, 2.0)
+}
+
+fun Paper(c: gfx.Canvas, r: model.Box, radius: F64, lit: Bool) {
+	c.Tint(Shift(r.Inset(-3.0), 0.0, 6.0), radius + 3.0, 0x123629, 0.40)
+	c.Fill(Shift(r.Inset(-3.0), 0.0, 2.0), radius + 3.0, 0x233f34)
+	c.Fill(Shift(r, 0.0, 2.5), radius, 0xb77b3b)
+	c.Shade(r, radius, model.Blend(0xffffeb, if lit { 0xffdb66 } else { 0xffe8a8 }), true)
+	c.Outline(r.Inset(1.4), radius - 1.0, if lit { 0xffa11a } else { 0xfff7cf }, 1.0, 3.0)
+}
+
+fun Action(c: gfx.Canvas, r: model.Box, muted: Bool, hot: Bool, down: Bool) {
+	let col = if muted { 0x50716b } else { 0xb66019 }
+	let frame = if muted { 0x263c36 } else { 0x5e391c }
+	let top = if muted {
+		0xabbfb0
+	} else if hot {
+		0xffec82
+	} else {
+		0xffe35a
+	}
+	let bottom = if muted {
+		0x7fa39d
+	} else if down {
+		0xe88219
+	} else {
+		0xffa928
+	}
+	c.Tint(Shift(r.Inset(-3.0), 0.0, 6.0), 24.0, 0x183629, 0.4)
+	c.Fill(Shift(r.Inset(-3.0), 0.0, 2.0), 23.0, frame)
+	c.Fill(Shift(r, 0.0, 3.0), 20.0, col)
+	c.Shade(r, 20.0, model.Blend(top, bottom), true)
+	c.Outline(r.Inset(2.0), 18.0, if muted { 0xc7d8bd } else { 0xfff6ae }, 0.95, 3.0)
+}
+
+fun Heart(c: gfx.Canvas, x: F64, y: F64, k: F64) {
+	for layer in 0..2 {
+		let size = if layer == 0 { k + 0.16 } else { k }
+		let p = c.Path(x, y + 16.0 * size)
+		p.Cubic(x - 36.0 * size, y - 6.0 * size, x - 12.0 * size, y - 26.0 * size, x, y - 12.0 * size)
+		p.Cubic(x + 12.0 * size, y - 26.0 * size, x + 36.0 * size, y - 6.0 * size, x, y + 16.0 * size)
+		p.Finish(c.Solid(if layer == 0 { 0x6d2d32 } else { 0xff5a61 }, 1.0), 0.0)
+	}
+	c.Oval(x - k * 7.2, y - k * 8.6, k * 4.5, k * 2.7, 0xffb4ac, 1.0)
+}
+
+fun Coin(c: gfx.Canvas, x: F64, y: F64, r: F64) {
+	c.Dot(x, y + r * 0.08, r * 1.08, 0x935021, 1.0)
+	c.Dot(x, y + r * 0.07, r, 0xf58f1f, 1.0)
+	c.Dot(x, y - r * 0.06, r * 0.97, 0xffdf43, 1.0)
+	c.Dot(x, y - r * 0.04, r * 0.73, 0xe48c19, 1.0)
+	c.Dot(x, y + r * 0.03, r * 0.67, 0xffbd23, 1.0)
+	art.Gem(c, x, y, r * 0.54, 0xffeb72, 0xfffdc1, 0xf39b1e)
+	c.Oval(x - r * 0.41, y - r * 0.68, r * 0.24, r * 0.13, 0xfffdd0, 1.0)
+}
+
+fun Shield(c: gfx.Canvas, x: F64, y: F64) {
+	for i in 0..3 {
+		let w = 33.0 - i as F64 * 3.2
+		let p = c.Path(x, y - w)
+		p.To(x + w * 0.90, y - w * 0.66)
+		p.Cubic(x + w * 0.90, y + w * 0.25, x + w * 0.77, y + w * 0.59, x, y + w * 1.06)
+		p.Cubic(x - w * 0.77, y + w * 0.59, x - w * 0.90, y + w * 0.25, x - w * 0.90, y - w * 0.66)
+		p.Finish(c.Solid(if i == 0 {
+			0x7e4926
+		} else if i == 1 {
+			0xffdb64
+		} else {
+			0x17846c
+		}, 1.0), 0.0)
+	}
+	c.Stroke(x, y - 2.0, x, y + 14.0, 0xffed94, 1.0, 4.0)
+	art.Leaf(c, x, y + 3.0, -18.0, -15.0, 7.5, 0xeaff91, 0x92dc4b)
+	art.Leaf(c, x, y + 1.0, 17.0, -20.0, 8.5, 0xf7ff8b, 0x91df4e)
+}
+
+fun LoopIcon(c: gfx.Canvas, x: F64, y: F64, col: I64) {
+	for d in [-1.0, 1.0] {
+		let p = c.Path(x - 12.0 * d, y - 2.0 * d)
+		p.Cubic(x - 8.0 * d, y - 16.0 * d, x + 6.0 * d, y - 16.0 * d, x + 12.0 * d, y - 4.0 * d)
+		p.Finish(c.Solid(col, 1.0), 3.3)
+		c.Triangle(x + 14.0 * d, y - 1.0 * d, x + 14.0 * d, y - 12.0 * d, x + 4.0 * d, y - 3.0 * d, col)
+	}
+}
+
+fun Speaker(c: gfx.Canvas, x: F64, y: F64, enabled: Bool) {
+	let ink = if enabled { PAPER } else { 0xbbd2bb }
+	c.Fill(model.Rect(x - 14.0, y - 5.4, 9.0, 11.0), 2.3, ink)
+	c.Triangle(x - 13.0, y, x, y - 12.0, x, y + 12.0, ink)
+	if enabled {
+		for i in [6.0, 11.0] {
+			let p = c.Path(x + i * 0.72, y - i)
+			p.Cubic(x + i * 1.52, y - i * 0.5, x + i * 1.52, y + i * 0.5, x + i * 0.72, y + i)
+			p.Finish(c.Solid(ink, 1.0), 2.8)
+		}
+	} else {
+		c.Stroke(x + 6.0, y - 4.0, x + 14.0, y + 4.0, ink, 1.0, 2.6)
+		c.Stroke(x + 6.0, y + 4.0, x + 14.0, y - 4.0, ink, 1.0, 2.6)
+	}
+}
+
+def View {
+	fun Button(self, id: I64) -> model.Box {
+		let r = client.Area(id, self.s.slot)
+		let delta = if self.s.down == id {
+			2.5
+		} else if self.s.hot == id {
+			-2.5 * math.Min(1.0, self.s.hover * 14.0)
+		} else {
+			0.0
+		}
+		Shift(r, 0.0, delta)
+	}
+
+	fun Center(self, r: model.Box, text: String, size: I64, ink: I64) {
+		self.c.Text(r, text, size, 700, gfx.CENTER, ink)
+	}
+
+	fun Label(self, x: F64, y: F64, w: F64, h: F64, text: String, size: I64, ink: I64) {
+		self.c.Text(model.Rect(x, y, w, h), text, size, 650, gfx.LEFT, ink)
+	}
+}

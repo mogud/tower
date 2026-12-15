@@ -1,0 +1,48 @@
+//! 局部坐标从角色中心算起，战场和卡牌复用同一份矢量形象。
+
+import src.graphics as gfx
+
+struct Sprite {
+	c: gfx.Canvas
+	x: F64
+	y: F64
+	k: F64
+}
+
+def Sprite {
+	fun X(self, v: F64) -> F64 {
+		self.x + self.k * v
+	}
+
+	fun Y(self, v: F64) -> F64 {
+		self.y + self.k * v
+	}
+
+	fun Dot(self, x: F64, y: F64, radius: F64, color: I64) {
+		self.c.Dot(self.X(x), self.Y(y), radius * self.k, color, 1.0)
+	}
+
+	fun Oval(self, x: F64, y: F64, rx: F64, ry: F64, color: I64) {
+		self.c.Oval(self.X(x), self.Y(y), rx * self.k, ry * self.k, color, 1.0)
+	}
+
+	fun Edge(self, x: F64, y: F64, u: F64, v: F64, w: F64, color: I64) {
+		self.c.Stroke(self.X(x), self.Y(y), self.X(u), self.Y(v), color, 1.0, w * self.k)
+	}
+
+	fun Tri(self, x: F64, y: F64, u: F64, v: F64, p: F64, q: F64, color: I64) {
+		self.c.Triangle(self.X(x), self.Y(y), self.X(u), self.Y(v), self.X(p), self.Y(q), color)
+	}
+
+	fun Gem(self, x: F64, y: F64, r: F64, a: I64, b: I64, d: I64) {
+		Gem(self.c, self.X(x), self.Y(y), r * self.k, a, b, d)
+	}
+
+	fun Leaf(self, x: F64, y: F64, u: F64, v: F64, r: F64, a: I64, b: I64) {
+		Leaf(self.c, self.X(x), self.Y(y), u * self.k, v * self.k, r * self.k, a, b)
+	}
+
+	fun Shine(self, x: F64, y: F64, r: F64) {
+		Spark(self.c, self.X(x), self.Y(y), self.k * r, 0xfff9c1, 1.0)
+	}
+}

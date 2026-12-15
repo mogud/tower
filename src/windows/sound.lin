@@ -1,0 +1,116 @@
+//! 启动时合成一组短音。缓存保留到异步播放完全停止，不占用外部音频文件。
+@file:Unsafe
+
+import core.math
+import std.ffi
+import src.client
+
+@Extern("PlaySoundW", lib: "winmm")
+fun playSound(wav: I64, module: I64, flags: U32) -> I32
+
+const RATE: I64 = 22050
+
+struct Sounds {
+	clips: List[I64]
+	silence: Bool = false
+	next: F64 = 0.0
+}
+
+fun ClipLength(cue: I64) -> F64 {
+	if cue == client.HIT { return 0.074 }
+	if cue == client.CLICK { return 0.091 }
+	if cue == client.CHIME { return 0.16 }
+	if cue == client.BOOST || cue == client.SUCCESS { return 0.54 }
+	0.31
+}
+
+fun Note(t: F64, hz: F64, duration: F64) -> F64 {
+	if t < 0.0 || t > duration { return 0.0 }
+	let phase = t * hz * math.TAU
+	let env = math.Min(1.0, t * 260.0) * (1.0 - t / duration)
+	(math.Sin(phase) + 0.21 * math.Sin(2.01 * phase) + 0.08 * math.Sin(3.0 * phase)) * env * env
+}
+
+fun Tone(id: I64, t: F64, seconds: F64) -> F64 {
+	if id == client.HIT { return Note(t, 520.0 - t * 1450.0, seconds) * 0.26 }
+	if id == client.CLICK { return Note(t, 730.0, seconds) * 0.48 }
+	if id == client.DANGER {
+		return Note(t, 311.0, 0.15) + Note(t - 0.12, 233.0, 0.19)
+	}
+	if id == client.CHIME {
+		return Note(t, 988.0, 0.11) * 0.58 + Note(t - 0.05, 1318.0, 0.11) * 0.39
+	}
+	if id == client.BUILT {
+		return Note(t, 523.25, 0.19) + Note(t - 0.08, 784.0, 0.22) * 0.85
+	}
+	if id == client.WAVE {
+		return Note(t, 329.63, 0.23) + Note(t - 0.11, 493.88, 0.19)
+	}
+	if id == client.MAGIC {
+		return Note(t, 880.0, 0.24) + Note(t - 0.08, 1174.6, 0.23)
+	}
+	let root = if id == client.BOOST { 523.25 } else { 392.0 }
+	Note(t, root, 0.23) + Note(t - 0.08, root * 1.26, 0.23) + Note(t - 0.16, root * 1.50, 0.23) + Note(t - 0.24, root * 2.0, 0.30)
+}
+
+fun MakeClip(id: I64) -> I64 {
+	let length = ClipLength(id)
+	let count = (length * RATE as F64) as I64
+	let storage = ffi.AllocBytes(44 + count * 2)
+	if storage as I64 == 0 { return 0 }
+	// RIFF/WAVE，PCM 单声道，16 位小端。
+	let words = storage as *U32
+	words[0] = 0x46464952
+	words[1] = (36 + count * 2) as U32
+	words[2] = 0x45564157
+	words[3] = 0x20746d66
+	words[4] = 16
+	words[5] = 0x00010001
+	words[6] = RATE as U32
+	words[7] = (RATE * 2) as U32
+	words[8] = 0x00100002
+	words[9] = 0x61746164
+	words[10] = (count * 2) as U32
+	let pcm = storage as *I16
+	for i in 0..count {
+		let time = i as F64 / RATE as F64
+		pcm[22 + i] = (Tone(id, time, length) * 2800.0) as I16
+	}
+	storage as I64
+}
+
+fun NewSounds() -> ^Sounds {
+	let clips: List[I64] = []
+	clips.Push(0)
+	for id in client.CLICK..client.CHIME + 1 {
+		clips.Push(MakeClip(id))
+	}
+	box Sounds{ clips: clips }
+}
+
+fun DisposeSounds(sounds: ^Sounds) {
+	_ = playSound(0, 0, 0)
+	for address in sounds.clips {
+		if address != 0 {
+			ffi.Free(address as *ffi.CVoid)
+		}
+	}
+}
+
+fun Play(s: ^client.Session, sounds: ^Sounds) {
+	let id = s.cue
+	s.cue = 0
+	if !s.sound {
+		if !sounds.silence {
+			_ = playSound(0, 0, 0)
+		}
+		sounds.silence = true
+		return
+	}
+	sounds.silence = false
+	if id <= 0 || id >= sounds.clips.Len() || sounds.clips[id] == 0 { return }
+	if s.second < sounds.next && (id == client.HIT || id == client.CHIME) { return }
+	// SND_MEMORY | SND_NODEFAULT | SND_ASYNC
+	_ = playSound(sounds.clips[id], 0, 7)
+	sounds.next = s.second + math.Max(0.15, ClipLength(id))
+}

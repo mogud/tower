@@ -1,0 +1,39 @@
+//! 进程入口。无窗口验证、截图和交互客户端都使用同一份原生基线。
+
+import src.platform
+import src.graphics as gfx
+import src.live
+import src.client
+import src.validation
+import src.windows
+
+pub fun Main() -> I64 {
+	let args = platform.Args()
+	let mode = if args.Len() > 1 { args[1] } else { "" }
+	let patch = live.Attach(args[0])
+	if mode == "--watch" {
+		live.Watch(patch)
+	}
+	if mode == "--hot-test" { return validation.HotSession(patch) }
+	if mode == "--live-test" && args.Len() == 3 {
+		return validation.OnDisk(patch, args[2])
+	}
+	if mode == "--demo-test" { return validation.Tour(patch) }
+	if mode == "--simulate" { return validation.Campaign() }
+	let dev = gfx.OpenDevice()
+	defer dev.Dispose()
+	if !dev.Ready() {
+		Println("Direct2D / DirectWrite initialization failed")
+		return 2
+	}
+	let session = client.NewSession(patch, mode == "--demo")
+	if mode == "--snapshot" && args.Len() >= 3 {
+		let scene = if args.Len() > 3 { args[3] } else { "battle" }
+		return validation.Snapshot(dev, session, args[2], scene)
+	}
+	if mode == "" || mode == "--demo" || mode == "--watch" || mode == "--smoke" {
+		return windows.Run(dev, session, mode == "--smoke")
+	}
+	Println("tower.exe [--demo | --watch | --demo-test | --hot-test | --simulate | --smoke | --snapshot path.png [scene]]")
+	1
+}

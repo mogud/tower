@@ -1,0 +1,116 @@
+//! 热更前后的预览值从真实规则入口读取，命中和奖励分别由战场飘字反馈。
+
+import core.math
+import src.model
+import src.game
+import src.art
+import src.client
+import src.graphics as gfx
+
+fun Tip(id: I64) -> String {
+	if id == client.HELP { return "玩法与快捷键  ·  F1" }
+	if id == client.PAUSE { return "暂停对局  ·  P" }
+	if id == client.PATCH { return "查看热更新详情  ·  H" }
+	if id == client.SPEED { return "切换游戏速度  ·  X" }
+	if id == client.AUDIO { return "开关音效  ·  M" }
+	""
+}
+
+def View {
+	fun Context(self) {
+		let s = self.s
+		let c = self.c
+		let b = self.b
+		let patch = s.patch
+		let live = patch.id != 0
+		let focus = s.burst > 0.0
+		let r = client.Area(client.SWITCH, 0)
+		Chip(c, r, 24.0, focus || s.hot == client.SWITCH)
+		let ink = if live { 0xffbad0 } else { MINT }
+		if focus {
+			c.Outline(r.Inset(2.0), 22.0, ink, 0.63 + 0.32 * math.Sin(s.second * 8.0), 3.0)
+		}
+		let card = if s.down >= client.CARD && s.down < client.CARD + 3 { s.down - client.CARD } else { s.card }
+		if !focus && (card >= 0 || s.slot >= 0 && b.guards[s.slot].rank == 0) {
+			let title = if card >= 0 { game.Name(card) + "   ·   点击发光的空地基" } else { "已选地基   ·   选择左侧守卫" }
+			self.Center(model.Rect(r.x, r.y + 9.0, r.w, 39.0), title, 22, GOLD)
+			self.Center(model.Rect(r.x, r.y + 47.0, r.w, 31.0), "按 1 / 2 / 3 选守卫，右键取消", 17, PAPER)
+			return
+		}
+		let mode = if live { "花期 #" + Number(patch.id) } else { "原生规则" }
+		self.Label(696.0, 784.0, 128.0, 36.0, mode, 20, ink)
+		Keycap(c, 695.0, 825.0, 32.0, if live { "F6" } else { "F5" })
+		self.Label(735.0, 820.0, 67.0, 32.0, if live { "回滚" } else { "热更" }, 16, PAPER)
+		c.Line(800.0, 795.0, 800.0, 849.0, 0xc3f1ce, 0.32, 2.0)
+		let power = game.Power(game.WIND, 1)
+		let reward = game.Payout(game.SLIME)
+		self.Center(model.Rect(808.0, 785.0, 160.0, 32.0), "一星风羽枭伤害", 17, PAPER)
+		self.Center(model.Rect(965.0, 785.0, 144.0, 32.0), "普通怪奖励", 17, PAPER)
+		let arrow = if live { Number(patch.basePower) + " → " } else { "" }
+		self.Center(model.Rect(808.0, 814.0, 160.0, 44.0), arrow + Number(power), 25, ink)
+		let coinX = if live { 981.0 } else { 1014.0 }
+		Coin(c, coinX, 836.0, 11.0)
+		let bounty = if live { "+" + Number(patch.baseBounty) + " → +" } else { "+" }
+		self.Center(model.Rect(983.0, 814.0, 130.0, 44.0), bounty + Number(reward), 24, GOLD)
+	}
+
+	fun Store(self) {
+		let s = self.s
+		let c = self.c
+		let g = self.b.guards[s.slot]
+		let r = client.Shop(s.slot)
+		Paper(c, r, 24.0, false)
+		let x = r.x + 23.0
+		let y = r.y + 14.0
+		self.Label(x, y, 122.0, 40.0, game.Name(g.kind), 25, INK)
+		for i in 0..game.MAX_RANK {
+			let u = r.Right() - 38.0 - i as F64 * 29.0
+			art.Star(c, u, y + 20.0, 15.0, 0x995c25)
+			art.Star(c, u, y + 20.0, 12.0, if game.MAX_RANK - i <= g.rank { 0xffc02d } else { 0xdfb574 })
+		}
+		self.Label(x, y + 41.0, 259.0, 30.0, game.Specialty(g.kind) + "    范围 " + Number(game.Radius(g.kind, g.rank) as I64), 18, 0x855a26)
+		let full = g.rank == game.MAX_RANK
+		let attack = game.Power(g.kind, g.rank)
+		let next = if full { "   已达满级" } else { "   →   " + Number(game.Power(g.kind, g.rank + 1)) }
+		c.Tint(model.Rect(r.x + 17.0, y + 78.0, 264.0, 45.0), 12.0, 0xa26521, 0.14)
+		self.Label(x + 12.0, y + 78.0, 251.0, 45.0, "伤害   " + Number(attack) + next, 21, INK)
+		let up = self.Button(client.LEVEL)
+		let sell = self.Button(client.SELL)
+		let cost = game.UpgradeCost(g)
+		Action(c, up, full || self.b.coins < cost, s.hot == client.LEVEL, s.down == client.LEVEL)
+		self.Center(up, if full { "已满级" } else { "升级  " + Number(cost) }, 20, INK)
+		Chip(c, sell, 19.0, s.hot == client.SELL)
+		self.Center(sell, "卖 +" + Number(game.Refund(g)), 18, GOLD)
+	}
+
+	fun Overlay(self) {
+		let s = self.s
+		let c = self.c
+		if s.slot >= 0 && self.b.guards[s.slot].rank > 0 && s.panel == 0 {
+			self.Store()
+		}
+		if s.panel != 0 {
+			self.Modal()
+			return
+		}
+		if s.toastAge > 0.0 {
+			let text = s.toast
+			let w = c.Measure(text, 20, 700) + 73.0
+			let y = 693.0 + 14.0 * math.Max(0.0, 1.0 - s.toastAge * 5.0)
+			let r = model.Rect(720.0 - w * 0.5, y, w, 48.0)
+			Chip(c, r, 24.0, true)
+			art.Spark(c, r.x + 26.0, r.Cy(), 11.0, GOLD, 1.0)
+			self.Center(Shift(r, 10.0, 0.0), text, 20, PAPER)
+		}
+		if s.hot > 0 && s.hover > 0.4 && !s.demo {
+			let text = Tip(s.hot)
+			if text.Len() > 0 {
+				let w = c.Measure(text, 17, 700) + 36.0
+				let x = math.Min(1411.0 - w, client.Area(s.hot, 0).Cx() - w * 0.5)
+				let r = model.Rect(x, 102.0, w, 42.0)
+				Chip(c, r, 17.0, false)
+				self.Center(r, text, 17, PAPER)
+			}
+		}
+	}
+}

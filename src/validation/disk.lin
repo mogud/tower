@@ -1,0 +1,45 @@
+//! 与 scripts/live-test.ps1 握手。在同一个已启动的原生进程里等待两轮独立编译。
+
+import src.platform
+import std.time
+import std.path
+import src.client
+import src.game
+import src.live
+
+fun AwaitPatch(s: ^client.Session, id: I64) -> Bool {
+	let p = s.patch
+	let b = s.battle
+	let tick = b.tick
+	let balance = b.coins
+	let marker = p.filename + ".ready-" + I64ToString(id)
+	if !platform.Signal(marker) { return false }
+	let start = time.NowNanos()
+	for time.ElapsedNanos(start) < 45000000000 {
+		client.Poll(s)
+		if p.error != "" { return false }
+		if p.id == id {
+			Println("OnReload #" + I64ToString(p.id) + " patched=" + I64ToString(p.functions))
+			return p.functions == 2 && p.reloads == id && b.tick == tick && b.coins == balance
+		}
+		time.SleepMillis(40)
+	}
+	false
+}
+
+internal fun OnDisk(p: ^live.Patch, stage: String) -> I64 {
+	p.filename = path.Path.New(stage).Join("bloom.lbc").ToString()
+	if platform.Read(p.filename).Len() > 0 { return 51 }
+	live.Watch(p)
+	let s = client.NewSession(p, false)
+	let b = s.battle
+	client.Key(s, 32)
+	if !NextKill(b, 12, 6) { return 52 }
+	if !AwaitPatch(s, 1) || !NextKill(b, 18, 9) { return 53 }
+	if !AwaitPatch(s, 2) || !NextKill(b, 25, 12) { return 54 }
+	client.Key(s, 117)
+	client.Poll(s)
+	if p.id != 0 || p.reloads != 2 || !NextKill(b, 12, 6) { return 55 }
+	Println("PASS: two patches built after launch, second replaced first in the same battle")
+	0
+}

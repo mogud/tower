@@ -1,0 +1,93 @@
+//! 整个进程只注册一次回调。热更新在模拟步之间执行，绝不重建 Battle。
+
+import std.hot
+import std.path
+import src.platform
+import std.hash
+import src.game
+
+internal struct Patch {
+	internal filename: String
+	internal basePower: I64
+	internal baseBounty: I64
+	internal id: I64 = 0
+	internal functions: I64 = 0
+	internal reloads: I64 = 0
+	internal error: String = ""
+	internal watching: Bool = false
+	fingerprint: String = ""
+}
+
+internal fun NewPatch(file: String) -> ^Patch {
+	box Patch{
+		filename: file
+		basePower: game.Power(game.WIND, 1)
+		baseBounty: game.Payout(game.SLIME)
+	}
+}
+
+internal fun Attach(exe: String) -> ^Patch {
+	let patch = NewPatch(path.Path.New(exe).Dir().Join("bloom.lbc").ToString())
+	hot.OnReload((report: ^hot.HotReport) => {
+		patch.id = report.patchId as I64
+		patch.functions = report.patchedFuncs
+		patch.reloads += 1
+	})
+	patch
+}
+
+fun Fingerprint(patch: ^Patch) -> String {
+	let raw = platform.Read(patch.filename)
+	if raw.Len() == 0 { return "" }
+	hash.Sha256Hex(raw)
+}
+
+// 进入监听时记下已有的文件，只有后续内容变化才触发。回滚不会立即重新载入。
+internal fun Watch(patch: ^Patch) {
+	patch.fingerprint = Fingerprint(patch)
+	patch.watching = true
+}
+
+internal fun Changed(patch: ^Patch) -> Bool {
+	let digest = Fingerprint(patch)
+	if patch.fingerprint == digest { return false }
+	patch.fingerprint = digest
+	digest != ""
+}
+
+internal fun Apply(patch: ^Patch) -> Bool {
+	patch.error = ""
+	let previous = patch.reloads
+	let raw = platform.Read(patch.filename)
+	if raw.Len() == 0 {
+		patch.error = "Cannot read patch: " + patch.filename
+		return false
+	}
+	let bytes: List[U8] = []
+	for i in 0..raw.Len() {
+		bytes.Push(raw.ByteAt(i))
+	}
+	match hot.LoadPatch(bytes) {
+		.Err(reason) => {
+			patch.error = reason
+			return false
+		}
+		.Ok(report) => {
+			if report.patchedFuncs == 0 || patch.id == 0 || patch.reloads != previous + 1 || hot.ActivePatchId() as I64 != patch.id {
+				hot.RevertAll()
+				patch.id = 0
+				patch.functions = 0
+				patch.error = "No active hot functions"
+				return false
+			}
+		}
+	}
+	true
+}
+
+internal fun Revert(patch: ^Patch) {
+	hot.RevertAll()
+	patch.id = 0
+	patch.functions = 0
+	patch.error = ""
+}

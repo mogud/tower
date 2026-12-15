@@ -1,0 +1,100 @@
+//! 定步长模拟；渲染耗时和倍速只改变一帧需要补齐的步数。
+
+import core.math
+import src.game
+
+fun PlayDemo(s: ^Session) {
+	s.elapsed += 1
+	let b = s.battle
+	if s.elapsed == 324 {
+		HotChange(s, true)
+	}
+	if s.elapsed == 535 {
+		HotChange(s, false)
+	}
+	if b.state == game.READY {
+		s.wait += 1
+		if s.wait % 42 == 0 {
+			if game.Invest(b) {
+				s.cue = BUILT
+			} else {
+				s.wait = 0
+				Action(s)
+			}
+		}
+	} else if b.state == game.RUNNING {
+		if b.wave == 3 && b.spawned == 5 && s.patch.id == 0 && s.patch.error == "" {
+			HotChange(s, true)
+		}
+		if b.wave == 5 && s.patch.id != 0 {
+			HotChange(s, false)
+		}
+		if b.wave == 8 && s.patch.id == 0 && s.patch.error == "" {
+			HotChange(s, true)
+		}
+		if b.mobs.Len() > 5 && b.skill == 0 {
+			Action(s)
+		}
+	}
+}
+
+fun Step(s: ^Session) {
+	if s.demo {
+		PlayDemo(s)
+	}
+	let b = s.battle
+	let state = b.state
+	let life = b.life
+	let kills = b.kills
+	let shotCount = b.shots.Len()
+	game.Step(b)
+	if b.shots.Len() > shotCount && s.cue == 0 {
+		s.cue = HIT
+	}
+	if b.kills > kills && s.cue == 0 {
+		s.cue = CHIME
+	}
+	if b.life < life {
+		s.cue = DANGER
+	}
+	if state == game.RUNNING && b.state == game.READY {
+		s.cue = SUCCESS
+		Notify(s, "第 " + I64ToString(b.wave) + " 波守住了   +" + I64ToString(26 + b.wave * 3) + " 金币")
+	}
+	if game.Finished(b) {
+		s.cue = if b.state == game.WON { SUCCESS } else { DANGER }
+		Open(s, GO)
+		ClearChoice(s)
+	}
+}
+
+internal fun Advance(s: ^Session, seconds: F64) {
+	let dt = math.Clamp(seconds, 0.0, 0.2)
+	s.second += dt
+	if s.patch.watching && s.second >= s.nextPoll {
+		s.nextPoll = s.second + 0.35
+		Poll(s)
+	}
+	s.hover += dt
+	s.toastAge = math.Max(0.0, s.toastAge - dt)
+	s.burst = math.Max(0.0, s.burst - dt)
+	if s.panel != 0 {
+		s.reveal = math.Min(1.0, s.reveal + dt * 6.0)
+		if s.demo && s.panel == GO {
+			s.resultTime += dt
+			if s.resultTime >= 3.0 {
+				if s.patch.id != 0 {
+					HotChange(s, false)
+				}
+				Reset(s)
+			}
+		}
+		return
+	}
+	s.time += dt * s.speed as F64
+	s.fraction += dt * game.HZ as F64 * s.speed as F64
+	for s.fraction >= 1.0 && s.panel == 0 {
+		s.fraction -= 1.0
+		Step(s)
+	}
+}

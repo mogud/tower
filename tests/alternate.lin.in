@@ -1,0 +1,9 @@
+//! 只用于进程启动后的第二次编译，验证任意新公式均可替换第一份补丁。
+
+pub fun Power(base: I64) -> I64 {
+	base * 2 + 1
+}
+
+pub fun Bounty(base: I64) -> I64 {
+	base * 2
+}

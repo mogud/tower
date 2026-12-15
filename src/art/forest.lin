@@ -1,0 +1,189 @@
+//! 树冠、灌木、花簇和林地边缘。
+
+import core.math
+import src.graphics as gfx
+import src.model
+
+fun Grass(c: gfx.Canvas, x: F64, y: F64, s: F64, dark: Bool) {
+	let shade = if dark { 0x21815c } else { 0x58a94c }
+	let bright = if dark { 0x59b662 } else { 0x9bdb57 }
+	c.Oval(x, y + 1.0 * s, 11.0 * s, 3.0 * s, 0x216947, 0.24)
+	c.Triangle(x - 4.0 * s, y, x - 11.0 * s, y - 8.0 * s, x + 3.0 * s, y, shade)
+	c.Triangle(x - 2.0 * s, y, x - 1.0 * s, y - 13.0 * s, x + 4.0 * s, y, bright)
+	c.Triangle(x + 1.0 * s, y, x + 11.0 * s, y - 10.0 * s, x + 6.0 * s, y, shade)
+}
+
+fun Blossom(c: gfx.Canvas, x: F64, y: F64, r: F64, color: I64) {
+	c.Oval(x + 1.0, y + 1.9 * r, r * 2.0, r * 0.7, 0x31714a, 0.25)
+	for i in 0..5 {
+		let t = i as F64 * math.TAU / 5.0
+		c.Oval(x + math.Sin(t) * r, y - math.Cos(t) * r * 0.9, r * 0.87, r * 0.84, color, 1.0)
+	}
+	c.Dot(x, y, r * 0.72, 0xffb343, 1.0)
+	c.Dot(x - r * 0.19, y - r * 0.24, r * 0.34, 0xffed81, 1.0)
+}
+
+fun FlowerBed(c: gfx.Canvas, x: F64, y: F64, n: I64) {
+	for i in 0..7 {
+		let j = n * 61 + i * 79
+		let u = x + (Noise(j) - 0.5) * 64.0
+		let v = y + (Noise(j + 712) - 0.5) * 31.0
+		let col = if n % 3 == 1 {
+			0xfff7e5
+		} else if n % 3 == 2 {
+			0xffb8c8
+		} else {
+			0xffeb64
+		}
+		Grass(c, u, v + 4.0, 0.68, false)
+		Blossom(c, u, v - 1.0, 1.9 + 2.2 * Noise(j + 19), col)
+	}
+}
+
+fun Fern(c: gfx.Canvas, x: F64, y: F64, h: F64, light: Bool) {
+	let a = if light { 0xcdea54 } else { 0x77d461 }
+	let b = if light { 0x82bd39 } else { 0x43a852 }
+	c.Oval(x + 1.0, y, h * 0.8, h * 0.28, 0x276b42, 0.37)
+	for i in 0..5 {
+		let t = i as F64 * 0.55 - 1.1
+		let r = h * if i % 2 == 1 { 0.73 } else { 1.0 }
+		Leaf(c, x, y, math.Sin(t) * r, -math.Cos(t) * r, r * 0.2, a, b)
+	}
+}
+
+fun Rock(c: gfx.Canvas, x: F64, y: F64, s: F64) {
+	c.Oval(x + 3.0, y + 2.0, s * 1.18, s * 0.42, 0x205b46, 0.34)
+	let r = model.Rect(x - s, y - s * 1.14, s * 2.0, s * 1.25)
+	c.Fill(r, s * 0.52, 0x375959)
+	c.Fill(model.Rect(x - s * 0.92, y - s * 1.06, s * 1.82, s * 1.01), s * 0.42, 0x789295)
+	c.Oval(x - s * 0.14, y - s * 0.85, s * 0.76, s * 0.30, 0xb4c8b3, 1.0)
+	c.Stroke(x + s * 0.45, y - s * 0.63, x + s * 0.29, y - s * 0.38, 0x557379, 1.0, 2.3)
+	c.Oval(x - s * 0.36, y - s * 1.02, s * 0.51, s * 0.18, 0x9bcb4d, 1.0)
+}
+
+fun Toadstool(c: gfx.Canvas, x: F64, y: F64, s: F64) {
+	c.Oval(x, y, s * 1.17, s * 0.35, 0x205b46, 0.38)
+	c.Fill(model.Rect(x - s * 0.32, y - s * 1.28, s * 0.64, s * 1.34), 0.32 * s, 0x724936)
+	c.Fill(model.Rect(x - s * 0.22, y - s * 1.19, s * 0.44, s * 1.16), 0.22 * s, 0xffebaf)
+	c.Oval(x, y - 1.13 * s, s * 1.03, s * 0.8, 0x823a32, 1.0)
+	c.Oval(x, y - 1.26 * s, s * 0.99, s * 0.68, 0xff6045, 1.0)
+	c.Oval(x - 0.3 * s, y - 1.52 * s, s * 0.31, s * 0.20, 0xfff4cf, 1.0)
+	c.Dot(x + 0.44 * s, y - 1.27 * s, s * 0.18, 0xfff4cf, 1.0)
+}
+
+fun Canopy(c: gfx.Canvas, x: F64, y: F64, r: F64, seed: I64, sun: Bool) {
+	let h = Noise(seed * 11 + 7)
+	let shadow = if sun { 0x287243 } else { 0x104c48 }
+	let under = if sun { 0x419748 } else { 0x126452 }
+	let mid = if sun { model.Mix(0x61b840, 0x93c943, h) } else { model.Mix(0x17805a, 0x279054, h) }
+	let light = if sun { model.Mix(0xa7d740, 0xc7df52, h) } else { model.Mix(0x3cad59, 0x74c742, h) }
+	c.Oval(x + r * 0.13, y + r * 0.39, r * 1.07, r * 0.82, 0x134838, 0.28)
+	c.Oval(x, y + 8.0, r, r * 0.88, shadow, 1.0)
+	for layer in 0..3 {
+		for j in 0..8 {
+			let t = math.TAU * (j as F64 + 0.09 * Noise(j + seed)) / 8.0
+			let px = x + math.Cos(t) * r * 0.64
+			let py = y + math.Sin(t) * r * 0.54
+			let d = (0.33 + 0.18 * Noise(seed + j * 73)) * r
+			if layer == 0 {
+				c.Oval(px, py + r * 0.14, d + 2.0, d * 0.91, shadow, 1.0)
+			}
+			if layer == 1 {
+				c.Oval(px, py + 0.035 * r, d, d * 0.88, under, 1.0)
+			}
+			if layer == 2 {
+				c.Oval(px - 0.025 * r, py - r * 0.075, d * 0.91, d * 0.8, mid, 1.0)
+			}
+		}
+	}
+	c.Oval(x - r * 0.09, y - r * 0.08, r * 0.79, r * 0.68, mid, 1.0)
+	for j in 0..5 {
+		let t = 0.58 * j as F64 - 2.98
+		let px = x + math.Cos(t) * r * 0.57
+		let py = y + math.Sin(t) * r * 0.59
+		let d = r * (0.28 + 0.10 * Noise(j + seed + 13))
+		c.Oval(px, py, d, d * 0.85, light, 1.0)
+		c.Oval(px + 0.14 * r, py + 0.122 * r, d * 0.93, d * 0.81, mid, 1.0)
+	}
+	c.Oval(x - 0.25 * r, y - r * 0.33, r * 0.58, r * 0.36, light, 0.52)
+	for j in 0..9 {
+		let tx = x + (Noise(j * 93 + seed) - 0.58) * r * 1.37
+		let ty = y + (Noise(j * 93 + seed + 14) - 0.58) * r * 1.05
+		let k = (0.08 + 0.08 * Noise(j * 93 + seed + 4)) * r
+		let col = if j % 3 == 0 { 0xe5ff7a } else { light }
+		c.Oval(tx, ty, k, k * 0.59, col, 0.48)
+		c.Oval(tx + k * 1.4, ty + k * 0.56, k * 0.56, k * 0.36, col, 0.49)
+	}
+}
+
+fun Forest(c: gfx.Canvas) {
+	for i in 0..24 {
+		let x = i as F64 * 65.0 - 16.0
+		let r = 67.0 + 35.0 * Noise(98 + i)
+		if x < 932.0 || x > 1220.0 {
+			Canopy(c, x, 21.0 + 22.0 * Noise(i + 299), r, i + 232, false)
+		}
+		Canopy(c, x - 7.0, 889.0 - 16.0 * Noise(i * 33 + 71), r, i + 21, false)
+	}
+	for i in 0..16 {
+		let y = i as F64 * 67.0 - 20.0
+		let r = 60.0 + 34.0 * Noise(65 + i)
+		if y < 620.0 {
+			Canopy(c, 26.0, y, r, 432 - i, false)
+		}
+		Canopy(c, 1430.0, y, r * 0.91, 35 + i, false)
+	}
+	for i in 0..22 {
+		let x = i as F64 * 74.0 - 32.0
+		if x < 910.0 || x > 1240.0 {
+			Canopy(c, x, 83.0 + 12.0 * Noise(i + 617), 27.0 + Noise(i) * 23.0, i * 7 + 14, true)
+		}
+		Canopy(c, x, 803.0 + Noise(i + 43) * 30.0, 38.0 + Noise(i + 3) * 22.0, i * 9 + 33, true)
+	}
+	Canopy(c, 128.0, 173.0, 83.0, 9, false)
+	Canopy(c, 214.0, 141.0, 61.0, 1, true)
+	Canopy(c, 766.0, 102.0, 54.0, 10, true)
+	Canopy(c, 1289.0, 111.0, 92.0, 6, false)
+	Canopy(c, 1355.0, 208.0, 54.0, 49, true)
+	Canopy(c, 1360.0, 669.0, 65.0, 57, true)
+	Canopy(c, 1293.0, 736.0, 55.0, 2, false)
+	Canopy(c, 394.0, 734.0, 52.0, 312, true)
+	Canopy(c, 335.0, 773.0, 63.0, 34, false)
+	Canopy(c, 72.0, 560.0, 43.0, 43, true)
+	Canopy(c, 886.0, 360.0, 35.0, 5, true)
+	Canopy(c, 413.0, 484.0, 30.0, 51, true)
+	Canopy(c, 259.0, 217.0, 32.0, 65, true)
+	for i in 0..16 {
+		let x = 60.0 + i as F64 * 89.0
+		Fern(c, x, 757.0 + Noise(411 + i) * 37.0, 28.0 + Noise(i) * 32.0, i % 2 == 0)
+		if x < 944.0 || x > 1200.0 {
+			Fern(c, x + 23.0, 140.0, 25.0 + Noise(i) * 27.0, i % 2 == 1)
+		}
+	}
+	Rock(c, 227.0, 631.0, 24.0)
+	Rock(c, 210.0, 648.0, 16.0)
+	Rock(c, 609.0, 701.0, 24.0)
+	Rock(c, 862.0, 399.0, 15.0)
+	Rock(c, 946.0, 213.0, 21.0)
+	Rock(c, 1237.0, 663.0, 26.0)
+	Fern(c, 916.0, 391.0, 31.0, false)
+	Fern(c, 1134.0, 562.0, 31.0, true)
+	Fern(c, 389.0, 499.0, 31.0, false)
+	Fern(c, 578.0, 699.0, 26.0, true)
+	FlowerBed(c, 169.0, 556.0, 3)
+	FlowerBed(c, 243.0, 249.0, 2)
+	FlowerBed(c, 483.0, 706.0, 1)
+	FlowerBed(c, 764.0, 571.0, 4)
+	FlowerBed(c, 381.0, 405.0, 3)
+	FlowerBed(c, 724.0, 341.0, 7)
+	FlowerBed(c, 905.0, 265.0, 1)
+	FlowerBed(c, 1172.0, 556.0, 2)
+	FlowerBed(c, 1020.0, 719.0, 3)
+	Toadstool(c, 133.0, 582.0, 18.0)
+	Toadstool(c, 153.0, 589.0, 11.0)
+	Toadstool(c, 274.0, 249.0, 14.0)
+	Toadstool(c, 445.0, 491.0, 11.0)
+	Toadstool(c, 936.0, 382.0, 13.0)
+	Toadstool(c, 1265.0, 666.0, 14.0)
+	Toadstool(c, 1260.0, 680.0, 9.0)
+}

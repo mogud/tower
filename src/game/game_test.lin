@@ -1,0 +1,86 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+import src.field
+
+@Test
+fun Trades(t: ^testing.Test) {
+	let b = NewBattle()
+	t.Assert(!Build(b, -1, WIND))
+	t.Assert(!Build(b, field.PLOTS, WIND))
+	t.Assert(!Build(b, 2, FROST))
+	t.Assert(!Build(b, 1, 99))
+	t.Equal(b.coins, 180)
+	t.Assert(Build(b, 0, EMBER))
+	t.Equal(b.coins, 80)
+	t.Assert(!Upgrade(b, 0))
+	t.Assert(Sell(b, 0))
+	t.Equal(b.coins, 155)
+	t.Assert(!Sell(b, 0))
+	t.Assert(Upgrade(b, 2))
+	t.Assert(Upgrade(b, 2))
+	t.Equal(b.guards[2].rank, 3)
+	t.Equal(b.coins, 5)
+	t.Assert(!Upgrade(b, 2))
+}
+
+@Test
+fun RealHits(t: ^testing.Test) {
+	let b = NewBattle()
+	t.Assert(!Starfall(b))
+	t.Assert(Start(b))
+	t.Assert(!Start(b))
+	for _ in 0..800 {
+		Step(b)
+		if b.kills > 0 { break }
+	}
+	t.Equal(b.kills, 1)
+	t.Equal(b.lastHit, 12)
+	t.Equal(b.coins, 186)
+	t.Assert(Starfall(b))
+	let after = b.coins
+	t.Assert(!Starfall(b))
+	t.Equal(b.coins, after)
+	t.Equal(b.skill, SKILL_TICKS)
+}
+
+@Test
+fun LeaksEndMatch(t: ^testing.Test) {
+	let b = NewBattle()
+	t.Assert(Sell(b, 2))
+	for _ in 0..7000 {
+		if b.state == READY {
+			_ = Start(b)
+		}
+		Step(b)
+		if Finished(b) { break }
+	}
+	t.Equal(b.state, LOST)
+	t.Equal(b.life, 0)
+	t.Assert(!Start(b) && !Build(b, 2, WIND))
+	let tick = b.tick
+	Step(b)
+	t.Equal(b.tick, tick)
+}
+
+@Test
+fun FullCampaign(t: ^testing.Test) {
+	let b = NewBattle()
+	for _ in 0..30000 {
+		if b.state == READY {
+			for Invest(b) {
+			}
+			t.Assert(Start(b))
+		}
+		Step(b)
+		if b.skill == 0 && b.mobs.Len() > 5 {
+			_ = Starfall(b)
+		}
+		if Finished(b) { break }
+	}
+	t.Equal(b.wave, WAVES)
+	t.Equal(b.state, WON, "lost at kill " + I64ToString(b.kills))
+	t.Assert(b.life > 0)
+	t.Equal(b.kills + b.leaks, 120)
+	t.Assert(!Start(b))
+}

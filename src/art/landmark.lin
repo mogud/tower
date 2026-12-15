@@ -1,0 +1,88 @@
+//! 道路两端的拱门与树屋。
+
+import core.math
+import src.graphics as gfx
+import src.model
+
+fun Portal(c: gfx.Canvas) {
+	let x = 83.0
+	let y = 442.0
+	c.Oval(x, y + 16.0, 87.0, 50.0, 0x105443, 0.38)
+	c.Fill(model.Rect(x - 70.0, y - 96.0, 140.0, 120.0), 53.0, 0x1d3a45)
+	c.Fill(model.Rect(x - 62.0, y - 88.0, 125.0, 115.0), 52.0, 0x574f73)
+	c.Fill(model.Rect(x - 48.0, y - 71.0, 99.0, 104.0), 46.0, 0x241d40)
+	c.Oval(x + 3.0, y + 7.0, 49.0, 25.0, 0x231d40, 1.0)
+	c.Glow(x + 6.0, y - 2.0, 71.0, 60.0, 0x9e53eb, 0.58)
+	for j in 0..9 {
+		let t = math.PI * j as F64 / 8.0
+		let u = x + math.Cos(t) * 61.0
+		let v = y - 17.0 - math.Sin(t) * 66.0
+		let r = model.Rect(u - 16.0, v - 17.0, 32.0, 35.0)
+		c.Fill(r, 8.0, 0x2e3a50)
+		c.Fill(r.Inset(2.0), 7.0, 0x707089)
+		c.Fill(model.Rect(u - 13.0, v - 15.0, 26.0, 17.0), 6.0, 0xa3a2a4)
+	}
+	for side in [-1.0, 1.0] {
+		let u = x + side * 62.0
+		c.Fill(model.Rect(u - 16.0, y - 7.0, 34.0, 36.0), 8.0, 0x303d48)
+		c.Fill(model.Rect(u - 13.0, y - 4.0, 28.0, 25.0), 6.0, 0x75788a)
+		c.Oval(u, y - 4.0, 16.0, 6.5, 0x92a1a2, 1.0)
+		Fern(c, u, y + 33.0, 24.0, false)
+		Canopy(c, u - side * 16.0, y - 81.0, 24.0, if side < 0.0 { 4 } else { 23 }, true)
+	}
+	Gem(c, x, y - 85.0, 25.0, 0x453454, 0x5c4867, 0x383045)
+	Gem(c, x, y - 85.0, 16.0, 0xd47dff, 0xf7c6ff, 0x7a3ccd)
+	c.Glow(x, y - 86.0, 35.0, 32.0, 0xfa7fff, 0.44)
+	Toadstool(c, x - 60.0, y + 43.0, 14.0)
+}
+
+fun Roof(c: gfx.Canvas, x: F64, y: F64, w: F64, h: F64, col: I64) {
+	let p = c.Path(x - w, y)
+	p.Cubic(x - 0.6 * w, y - 0.2 * h, x - 0.58 * w, y - h * 0.92, x, y - h)
+	p.Cubic(x + 0.59 * w, y - 0.9 * h, x + 0.6 * w, y - 0.15 * h, x + w, y)
+	p.Cubic(x + 0.84 * w, y + 0.27 * h, x + 0.11 * w, y + 0.19 * h, x, y + 0.06 * h)
+	p.Cubic(x - 0.16 * w, y + 0.22 * h, x - 0.82 * w, y + 0.23 * h, x - w, y)
+	p.Finish(c.Solid(col, 1.0), 0.0)
+}
+
+fun Haven(c: gfx.Canvas) {
+	let x = 1305.0
+	let y = 555.0
+	c.Oval(x + 6.0, y + 8.0, 101.0, 53.0, 0x1c6044, 0.32)
+	c.Oval(x, y, 93.0, 47.0, 0x628a42, 1.0)
+	c.Oval(x, y, 87.0, 41.0, 0xdec78a, 1.0)
+	c.Fill(model.Rect(x - 69.0, y - 102.0, 138.0, 111.0), 25.0, 0x453831)
+	c.Fill(model.Rect(x - 63.0, y - 94.0, 126.0, 100.0), 22.0, 0xa85d36)
+	c.Fill(model.Rect(x - 57.0, y - 88.0, 114.0, 86.0), 18.0, 0xf3b856)
+	c.Fill(model.Rect(x - 30.0, y - 55.0, 60.0, 69.0), 25.0, 0x6e3927)
+	c.Fill(model.Rect(x - 23.0, y - 47.0, 46.0, 62.0), 22.0, 0xffce49)
+	c.Glow(x, y - 24.0, 55.0, 65.0, 0xffe764, 0.96)
+	c.Oval(x, y - 24.0, 17.0, 22.0, 0xfff4a4, 1.0)
+	for i in 0..3 {
+		let w = 30.0 + i as F64 * 6.0
+		let u = y + 4.0 + i as F64 * 9.0
+		c.Fill(model.Rect(x - w, u, 2.0 * w, 12.0), 6.0, 0x835941)
+		c.Fill(model.Rect(x - w, u, 2.0 * w, 7.0), 3.0, 0xe5be79)
+	}
+	for side in [-1.0, 1.0] {
+		let dx = x + side * 47.0
+		c.Dot(dx, y - 37.0, 12.5, 0x743c23, 1.0)
+		c.Dot(dx, y - 37.0, 9.0, 0xffe671, 1.0)
+		c.Line(dx - 10.0, y - 37.0, dx + 10.0, y - 37.0, 0x8d4a24, 1.0, 2.6)
+		c.Line(dx, y - 47.0, dx, y - 27.0, 0x8d4a24, 1.0, 2.6)
+		Canopy(c, dx + side * 18.0, y + 2.0, 22.0, 17, true)
+		Fern(c, dx + side * 15.0, y + 23.0, 24.0, true)
+	}
+	Roof(c, x, y - 72.0, 96.0, 86.0, 0x173f47)
+	Roof(c, x, y - 78.0, 92.0, 85.0, 0x1b7974)
+	Roof(c, x, y - 86.0, 86.0, 78.0, 0x34b695)
+	Roof(c, x, y - 103.0, 78.0, 69.0, 0x176974)
+	Roof(c, x, y - 109.0, 75.0, 66.0, 0x42c7a2)
+	Roof(c, x, y - 127.0, 57.0, 55.0, 0x207a78)
+	Roof(c, x, y - 132.0, 54.0, 51.0, 0x81df9e)
+	Gem(c, x, y - 88.0, 30.0, 0x794526, 0x814822, 0x643923)
+	Gem(c, x, y - 88.0, 26.0, 0xffc552, 0xffef89, 0xeb8f31)
+	Gem(c, x, y - 88.0, 14.0, 0x42dbbc, 0xe8ffdc, 0x1b8174)
+	c.Stroke(x, y - 179.0, x, y - 221.0, 0x774027, 1.0, 6.0)
+	c.Dot(x, y - 223.0, 6.8, 0xfcb53a, 1.0)
+}

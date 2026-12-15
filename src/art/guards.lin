@@ -1,0 +1,135 @@
+//! 三种守卫各有独立轮廓，眨眼、悬浮和瞄准来自实时战斗状态。
+
+import core.math
+import src.game
+import src.graphics as gfx
+
+internal fun Accent(kind: I64) -> I64 {
+	if kind == game.WIND { return 0x42e299 }
+	if kind == game.FROST { return 0x66eaff }
+	if kind == game.EMBER { return 0xff8541 }
+	return 0xffdd5d
+}
+
+internal fun Guardian(c: gfx.Canvas, kind: I64, x: F64, y: F64, scale: F64, t: F64, look: F64) {
+	let s = Sprite{
+		c: c
+		x: x
+		y: y
+		k: scale
+	}
+	let blink = math.Fract((t + kind as F64 * 0.81) * 0.27) > 0.973
+	if kind == game.WIND {
+		s.Owl(t, look, blink)
+	} else if kind == game.FROST {
+		s.Frost(t, look, blink)
+	} else {
+		s.Ember(t, look, blink)
+	}
+}
+
+def Sprite {
+	fun Eye(self, x: F64, y: F64, look: F64, blink: Bool, color: I64) {
+		if blink {
+			self.Edge(x - 4.8, y, x + 4.8, y, 3.6, color)
+			return
+		}
+		self.Oval(x + look * 2.1, y, 6.0, 8.2, color)
+		self.Dot(x + look * 2.1 - 1.6, y - 3.3, 2.4, 0xffffff)
+		self.Dot(x + look * 2.1 + 1.9, y + 3.0, 1.15, 0xffdd90)
+	}
+
+	fun Owl(self, t: F64, look: F64, blink: Bool) {
+		let dark = 0x143f40
+		let wing = math.Sin(t * 3.6) * 2.1
+		for d in [-1.0, 1.0] {
+			self.Oval(d * 26.0, 12.0 + wing, 15.0, 18.0, dark)
+			self.Oval(d * 26.0, 11.0 + wing, 12.5, 15.0, 0x32b790)
+			self.Tri(d * 31.0, -7.0, d * 35.0, -36.0, d * 7.0, -22.0, dark)
+			self.Tri(d * 29.0, -10.0, d * 31.0, -30.0, d * 11.0, -21.0, 0x63df94)
+		}
+		self.Oval(0.0, 9.0, 32.0, 30.0, dark)
+		self.Oval(0.0, 10.0, 28.5, 26.0, 0x198f7c)
+		self.Oval(0.0, 16.0, 20.0, 19.0, 0xfce5a2)
+		self.Tri(-6.0, 23.0, 0.0, 28.0, 6.0, 23.0, 0xcf9250)
+		self.Oval(0.0, -3.0, 36.0, 29.0, dark)
+		self.Oval(0.0, -4.0, 33.0, 25.8, 0x35bc83)
+		self.Oval(-3.0, -10.0, 29.0, 19.0, 0x74e68c)
+		self.Leaf(0.0, -26.0, -16.0, -18.0, 7.2, 0xd5f959, 0x69b83c)
+		self.Leaf(-2.0, -27.0, 18.0 + wing, -19.0, 8.2, 0xe9ff74, 0x86d032)
+		for d in [-1.0, 1.0] {
+			self.Dot(d * 14.0, -1.0, 17.0, 0x195450)
+			self.Dot(d * 14.0, -1.4, 14.6, 0xfff7ce)
+			self.Eye(d * 12.6, -1.2, look, blink, 0x153543)
+			self.Oval(d * 21.0, 5.6, 3.6, 1.8, 0xffac6d)
+			self.Oval(d * 12.0, 34.0, 7.6, 4.3, dark)
+			self.Oval(d * 12.0, 33.5, 5.6, 3.0, 0xffb62e)
+		}
+		self.Tri(-7.0, 3.5, 7.0, 3.5, 0.0, 13.5, 0x914421)
+		self.Tri(-6.1, 3.2, 6.1, 3.2, 0.0, 10.8, 0xffba25)
+		self.Tri(-3.7, 3.2, 3.0, 3.2, 0.0, 7.7, 0xffea62)
+	}
+
+	fun Frost(self, t: F64, look: F64, blink: Bool) {
+		let dark = 0x223d69
+		for side in [-1.0, 1.0] {
+			let dx = side * 35.0
+			self.Gem(dx, 11.0, 17.0, 0x3098eb, 0x77d6ff, 0x1e5495)
+			self.Gem(dx, -3.0, 13.0, 0x45c9fe, 0xc7ffff, 0x1467aa)
+			self.Tri(side * 32.0, -5.0, side * 35.0, -39.0, side * 7.0, -21.0, dark)
+			self.Tri(side * 29.0, -7.0, side * 31.0, -32.0, side * 11.0, -18.0, 0x91eeff)
+		}
+		self.Oval(0.0, 12.0, 31.0, 28.0, dark)
+		self.Oval(0.0, 10.0, 27.0, 26.0, 0x267cd9)
+		self.Oval(0.0, 22.0, 18.0, 14.0, 0x73eaff)
+		self.Oval(0.0, -2.0, 36.0, 31.0, dark)
+		self.Oval(0.0, -3.5, 32.7, 27.0, 0x68dafe)
+		self.Oval(-4.0, -10.0, 27.0, 18.0, 0xd5ffff)
+		self.Oval(0.0, 3.6, 26.0, 18.8, 0x25568f)
+		self.Oval(0.0, 2.0, 24.5, 17.3, 0x192f61)
+		for d in [-1.0, 1.0] {
+			let x = 10.0 * d + look * 2.2
+			if blink {
+				self.Edge(x - 3.5, 4.0, x + 3.5, 4.0, 2.4, 0x90ffff)
+			} else {
+				self.Oval(x, 3.5, 3.9, 6.8, 0x6ffbff)
+				self.Dot(x - 0.7, 1.5, 2.2, 0xffffff)
+			}
+			self.Gem(d * 18.0, -23.0, 12.5, 0x40adfd, 0xb6feff, 0x197ec5)
+			self.Oval(d * 22.0, 23.0, 7.0, 7.0, 0xb2ffff)
+		}
+		self.Gem(0.0, -30.0, 21.0, 0x2d8bd7, 0xb6faff, 0x145b9e)
+		self.Gem(0.0, -30.0, 16.0, 0x75eaff, 0xf2ffff, 0x309dff)
+		self.Shine(7.0, -36.0, 5.5 + math.Sin(t * 4.0) * 2.0)
+		self.Gem(0.0, 27.0, 7.5, 0x6baefa, 0xffffff, 0x24448c)
+	}
+
+	fun Ember(self, t: F64, look: F64, blink: Bool) {
+		let dark = 0x632e31
+		let sway = math.Sin(t * 4.0) * 3.0
+		self.Leaf(10.0, 30.0, 35.0, -41.0 + sway, 21.0, dark, dark)
+		self.Leaf(12.0, 28.0, 31.0, -36.0 + sway, 17.0, 0xffbd34, 0xf94f1d)
+		self.Oval(0.0, 12.0, 30.0, 27.0, dark)
+		self.Oval(0.0, 11.0, 27.0, 24.0, 0xee5725)
+		self.Oval(0.0, 17.0, 16.0, 17.0, 0xffde87)
+		for d in [-1.0, 1.0] {
+			self.Tri(d * 36.0, -2.0, d * 31.0, -42.0, d * 6.0, -22.0, dark)
+			self.Tri(d * 32.0, -7.0, d * 28.0, -34.0, d * 11.0, -20.0, 0xf77625)
+			self.Tri(d * 29.0, -8.0, d * 26.0, -28.0, d * 14.0, -19.0, 0x9e3940)
+		}
+		self.Oval(0.0, -3.0, 37.5, 29.0, dark)
+		self.Oval(0.0, -4.0, 34.5, 26.2, 0xf66525)
+		self.Oval(-3.0, -8.0, 30.0, 20.0, 0xff9332)
+		self.Leaf(0.0, -14.0, 7.0 + sway, -32.0, 13.0, 0xffca23, 0xff5418)
+		self.Leaf(0.0, -13.0, 3.0, -22.0, 7.4, 0xfff6ac, 0xffde37)
+		for d in [-1.0, 1.0] {
+			self.Oval(d * 12.0, 7.0, 18.4, 12.5, 0xffe3a3)
+			self.Tri(d * 36.0, -5.0, d * 30.0, 11.0, d * 11.0, 7.0, 0xffe3a3)
+			self.Eye(d * 13.6, 0.4, look, blink, 0x51293a)
+			self.Edge(d * 8.0, -8.8, d * 17.2, -12.5, 3.0, dark)
+			self.Oval(d * 11.0, 33.0, 6.2, 3.0, 0x753535)
+		}
+		self.Oval(0.0, 8.0, 5.1, 3.8, dark)
+		self.Gem(0.0, 24.0, 7.0, 0xffbb35, 0xfff0a1, 0xf34c12)
+	}
+}

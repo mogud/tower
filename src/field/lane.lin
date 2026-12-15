@@ -1,0 +1,114 @@
+//! 晨露林地。道路在启动时按弧长重采样，渲染和移动共用同一条曲线。
+
+import core.math
+
+internal const WIDTH: I64 = 1440
+internal const HEIGHT: I64 = 900
+internal const PLOTS: I64 = 8
+const STEP: F64 = 4.0
+
+internal struct Vec {
+	internal x: F64
+	internal y: F64
+}
+
+internal fun V(x: F64, y: F64) -> Vec {
+	Vec{ x: x; y: y }
+}
+
+internal fun Dist2(a: Vec, b: Vec) -> F64 {
+	let dx = b.x - a.x
+	let dy = b.y - a.y
+	dx * dx + dy * dy
+}
+
+internal fun Mix(a: Vec, b: Vec, t: F64) -> Vec {
+	V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
+}
+
+internal fun Plot(i: I64) -> Vec {
+	if i == 0 { return V(195.0, 320.0) }
+	if i == 1 { return V(285.0, 579.0) }
+	if i == 2 { return V(481.0, 368.0) }
+	if i == 3 { return V(511.0, 550.0) }
+	if i == 4 { return V(795.0, 258.0) }
+	if i == 5 { return V(840.0, 478.0) }
+	if i == 6 { return V(1108.0, 647.0) }
+	V(1165.0, 432.0)
+}
+
+internal struct Lane {
+	internal points: List[Vec]
+	internal length: F64 = 0.0
+}
+
+struct Builder {
+	last: Vec
+	line: ^Lane
+	tail: F64 = 0.0
+}
+
+fun Append(b: ^Builder, to: Vec) {
+	let d = math.Sqrt(Dist2(b.last, to))
+	if d < 0.0001 { return }
+	var cursor = STEP - b.tail
+	for cursor <= d {
+		b.line.points.Push(Mix(b.last, to, cursor / d))
+		cursor += STEP
+	}
+	b.tail = d - (cursor - STEP)
+	b.last = to
+}
+
+fun Bend(b: ^Builder, p: Vec, q: Vec, end: Vec) {
+	let start = b.last
+	for i in 1..49 {
+		let u = i as F64 / 48.0
+		let a = Mix(start, p, u)
+		let m = Mix(p, q, u)
+		let c = Mix(q, end, u)
+		Append(b, Mix(Mix(a, m, u), Mix(m, c, u), u))
+	}
+}
+
+internal fun Meadow() -> ^Lane {
+	let start = V(88.0, 451.0)
+	let points: List[Vec] = [start]
+	let line = box Lane{ points: points }
+	let b = box Builder{ last: start; line: line }
+	Append(b, V(206.0, 451.0))
+	Bend(b, V(288.0, 451.0), V(325.0, 409.0), V(325.0, 334.0))
+	Bend(b, V(325.0, 252.0), V(367.0, 218.0), V(440.0, 218.0))
+	Append(b, V(530.0, 218.0))
+	Bend(b, V(621.0, 218.0), V(655.0, 258.0), V(655.0, 345.0))
+	Append(b, V(655.0, 503.0))
+	Bend(b, V(655.0, 592.0), V(694.0, 627.0), V(779.0, 627.0))
+	Append(b, V(901.0, 627.0))
+	Bend(b, V(988.0, 627.0), V(1030.0, 586.0), V(1030.0, 491.0))
+	Append(b, V(1030.0, 396.0))
+	Bend(b, V(1030.0, 319.0), V(1071.0, 278.0), V(1148.0, 278.0))
+	Append(b, V(1190.0, 278.0))
+	Bend(b, V(1271.0, 278.0), V(1306.0, 316.0), V(1306.0, 402.0))
+	Append(b, V(1306.0, 531.0))
+	line.length = (line.points.Len() - 1) as F64 * STEP
+	line
+}
+
+internal fun At(l: ^Lane, distance: F64) -> Vec {
+	if distance <= 0.0 { return l.points[0] }
+	if distance >= l.length { return l.points[l.points.Len() - 1] }
+	let v = distance / STEP
+	let i = v as I64
+	Mix(l.points[i], l.points[i + 1], v - i as F64)
+}
+
+// 按道路法线分开快慢两股。入口和树屋前逐渐收回到中心，弯道平滑跟随。
+internal fun Offset(l: ^Lane, distance: F64, shift: F64) -> Vec {
+	let p = At(l, distance)
+	if shift == 0.0 || distance <= 0.0 || distance >= l.length { return p }
+	let a = At(l, distance - 8.0)
+	let b = At(l, distance + 8.0)
+	let edge = math.Min(1.0, math.Min(distance, l.length - distance) / 70.0)
+	let k = shift * edge / math.Max(0.1, math.Sqrt(Dist2(a, b)))
+	V(p.x - (b.y - a.y) * k, p.y + (b.x - a.x) * k)
+}

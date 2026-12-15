@@ -1,0 +1,145 @@
+@file:When(BuildTarget.IS_TEST)
+
+import std.testing
+import src.live
+import src.game
+import src.field
+
+fun Fresh() -> ^Session {
+	let p = live.NewPatch("")
+	NewSession(p, false)
+}
+
+fun Tap(s: ^Session, id: I64) {
+	let r = Area(id, s.slot)
+	Press(s, r.Cx(), r.Cy())
+	Release(s, r.Cx(), r.Cy())
+}
+
+@Test
+fun MouseAndKeyboard(t: ^testing.Test) {
+	let s = Fresh()
+	let p = field.Plot(0)
+	t.Assert(CanTour(s))
+	Press(s, 300.0, 810.0)
+	Move(s, p.x, p.y)
+	t.Equal(s.hot, PLOT)
+	Release(s, p.x, p.y)
+	t.Equal(s.battle.guards[0].kind, game.FROST)
+	t.Equal(s.battle.coins, 100)
+	t.Assert(!CanTour(s))
+	Press(s, p.x, p.y)
+	Release(s, p.x, p.y)
+	t.Equal(s.slot, 0)
+	Tap(s, LEVEL)
+	t.Equal(s.battle.coins, 20)
+	t.Equal(s.battle.guards[0].rank, 2)
+	Key(s, 85)
+	t.Equal(s.battle.coins, 20)
+	Key(s, 83)
+	t.Equal(s.battle.coins, 140)
+	t.Equal(s.battle.guards[0].rank, 0)
+	t.Equal(s.slot, -1)
+	Press(s, p.x, p.y)
+	Release(s, p.x, p.y)
+	Key(s, 51)
+	t.Equal(s.battle.guards[0].kind, game.EMBER)
+	t.Equal(s.battle.coins, 40)
+}
+
+@Test
+fun PauseAndDialogs(t: ^testing.Test) {
+	let s = Fresh()
+	Key(s, 32)
+	Advance(s, 0.1)
+	t.Equal(s.battle.tick, 6)
+	Key(s, 80)
+	let before = s.time
+	Advance(s, 0.2)
+	t.Equal(s.time, before)
+	t.Equal(s.battle.tick, 6)
+	t.Equal(s.panel, PAUSE)
+	t.Equal(Hit(s, 100.0, 817.0), 0)
+	Tap(s, ACCEPT)
+	Key(s, 88)
+	Advance(s, 0.1)
+	t.Equal(s.battle.tick, 18)
+	Key(s, 112)
+	t.Equal(s.panel, HELP)
+	Tap(s, DISMISS)
+	Key(s, 72)
+	t.Equal(s.panel, PATCH)
+	Key(s, 27)
+	t.Equal(s.panel, 0)
+	Key(s, 77)
+	t.Assert(!s.sound)
+	Tap(s, PAUSE)
+	Tap(s, RESTART)
+	t.Equal(s.battle.tick, 0)
+	t.Equal(s.battle.state, game.READY)
+	t.Assert(!s.sound)
+}
+
+@Test
+fun ClockIndependence(t: ^testing.Test) {
+	let a = Fresh()
+	let b = Fresh()
+	Activate(a, GO)
+	Activate(b, GO)
+	for _ in 0..120 {
+		Advance(a, 1.0 / 60.0)
+	}
+	for _ in 0..20 {
+		Advance(b, 0.1)
+	}
+	t.Equal(a.battle.tick, 120)
+	t.Equal(b.battle.tick, a.battle.tick)
+	t.Equal(a.battle.mobs.Len(), b.battle.mobs.Len())
+	t.Equal(a.battle.mobs[0].distance, b.battle.mobs[0].distance)
+	Advance(b, 3.0)
+	t.Equal(b.battle.tick, 132)
+}
+
+@Test
+fun DemoHandOff(t: ^testing.Test) {
+	let s = Fresh()
+	Tap(s, TOUR)
+	t.Assert(s.demo)
+	for _ in 0..150 {
+		Advance(s, 1.0 / 60.0)
+	}
+	t.Equal(s.battle.wave, 1)
+	let tick = s.battle.tick
+	let coins = s.battle.coins
+	Tap(s, TOUR)
+	t.Assert(!s.demo)
+	t.Equal(s.battle.tick, tick)
+	t.Equal(s.battle.coins, coins)
+	t.Equal(s.panel, 0)
+	Key(s, 113)
+	t.Assert(!s.demo)
+}
+
+@Test
+fun PlacementAndLayout(t: ^testing.Test) {
+	let s = Fresh()
+	let f = Fit(1920, 1080)
+	t.Assert(f.scale == 1.2 && f.x == 96.0 && f.y == 0.0)
+	t.Equal(Hit(s, -14.0, 780.0), 0)
+	for i in 0..field.PLOTS {
+		let p = field.Plot(i)
+		t.Equal(Hit(s, p.x, p.y), PLOT + i)
+		let r = Shop(i)
+		t.Assert(r.x > 0.0 && r.Right() <= 1440.0 && r.Bottom() < Card(0).y)
+		t.Assert(!r.Contains(p.x, p.y))
+	}
+	Press(s, 108.0, 817.0)
+	Release(s, -10.0, -10.0)
+	t.Equal(s.card, -1)
+	t.Equal(s.battle.coins, game.START_COINS)
+	Key(s, 49)
+	t.Equal(s.card, 0)
+	Key(s, 27)
+	t.Equal(s.panel, 0)
+	t.Equal(s.card, -1)
+}

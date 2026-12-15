@@ -1,0 +1,140 @@
+//! 客户端会话比一局战斗活得更久。重新开局不重注册 OnReload，也不重建图形设备。
+
+import src.game
+import src.live
+
+internal const HIGHLIGHT: F64 = 3.8
+internal const CLICK: I64 = 1
+internal const BUILT: I64 = 2
+internal const WAVE: I64 = 3
+internal const MAGIC: I64 = 4
+internal const BOOST: I64 = 5
+internal const DANGER: I64 = 6
+internal const SUCCESS: I64 = 7
+internal const HIT: I64 = 8
+internal const CHIME: I64 = 9
+
+internal struct Session {
+	internal battle: ^game.Battle
+	internal patch: ^live.Patch
+	internal card: I64 = -1
+	internal slot: I64 = -1
+	internal hot: I64 = 0
+	internal down: I64 = 0
+	internal panel: I64 = 0
+	internal speed: I64 = 1
+	internal sound: Bool = true
+	internal cue: I64 = 0
+	internal time: F64 = 0.0
+	internal second: F64 = 0.0
+	internal hover: F64 = 0.0
+	internal toast: String = ""
+	internal toastAge: F64 = 0.0
+	internal burst: F64 = 0.0
+	internal reveal: F64 = 0.0
+	internal demo: Bool = false
+	nextPoll: F64 = 0.0
+	resultTime: F64 = 0.0
+	fraction: F64 = 0.0
+	elapsed: I64 = 0
+	wait: I64 = 0
+}
+
+internal fun NewSession(patch: ^live.Patch, demo: Bool) -> ^Session {
+	box Session{ battle: game.NewBattle(); patch: patch; demo: demo }
+}
+
+internal fun Notify(s: ^Session, message: String) {
+	s.toast = message
+	s.toastAge = 2.0
+}
+
+fun ClearChoice(s: ^Session) {
+	s.card = -1
+	s.slot = -1
+}
+
+fun Open(s: ^Session, id: I64) {
+	s.panel = id
+	s.hot = 0
+	s.down = 0
+	s.reveal = 0.0
+}
+
+fun Reset(s: ^Session) {
+	s.battle = game.NewBattle()
+	s.elapsed = 0
+	s.fraction = 0.0
+	s.resultTime = 0.0
+	s.wait = 0
+	s.burst = 0.0
+	s.toastAge = 0.0
+	s.time = 0.0
+	ClearChoice(s)
+	Open(s, 0)
+}
+
+fun Load(s: ^Session) {
+	if !live.Apply(s.patch) {
+		Println("Patch: " + s.patch.error)
+		Notify(s, "补丁加载失败，请检查 bloom.lbc 与基线")
+		s.cue = DANGER
+		return
+	}
+	s.burst = HIGHLIGHT
+	Notify(s, "热更新成功  ·  花期绽放")
+	s.cue = BOOST
+}
+
+internal fun Poll(s: ^Session) {
+	if s.patch.watching && live.Changed(s.patch) {
+		Load(s)
+	}
+}
+
+internal fun HotChange(s: ^Session, apply: Bool) {
+	if s.panel == PATCH {
+		Open(s, 0)
+	}
+	if apply {
+		let changed = live.Changed(s.patch)
+		if s.patch.id != 0 && !changed && s.patch.error == "" {
+			Notify(s, "花期补丁已生效")
+			return
+		}
+		Load(s)
+	} else {
+		if s.patch.id == 0 {
+			Notify(s, "当前为原生规则")
+			return
+		}
+		live.Revert(s.patch)
+		s.burst = HIGHLIGHT
+		Notify(s, "已回滚  ·  原生规则")
+		s.cue = CHIME
+	}
+}
+
+internal fun CanTour(s: ^Session) -> Bool {
+	return !s.demo && !s.patch.watching && s.patch.id == 0 && s.panel == 0 && s.slot < 0 && s.card < 0 && s.battle.wave == 0 && s.battle.coins == game.START_COINS
+}
+
+internal fun TakeOver(s: ^Session) {
+	if !s.demo { return }
+	s.demo = false
+	s.wait = 0
+	Notify(s, "已接管对局")
+}
+
+internal fun Close(s: ^Session) {
+	if s.panel == GO { return }
+	if s.panel != 0 {
+		Open(s, 0)
+		return
+	}
+	if s.slot >= 0 || s.card >= 0 {
+		ClearChoice(s)
+		return
+	}
+	Open(s, PAUSE)
+}

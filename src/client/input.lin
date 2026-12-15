@@ -1,0 +1,233 @@
+//! 鼠标和快捷键共用 Activate。可先选守卫再点地基，也可从卡牌拖放。
+
+import src.game
+import src.field
+
+internal fun Move(s: ^Session, x: F64, y: F64) {
+	let id = Hit(s, x, y)
+	if id != s.hot {
+		s.hover = 0.0
+	}
+	s.hot = id
+}
+
+internal fun Press(s: ^Session, x: F64, y: F64) {
+	Move(s, x, y)
+	let id = s.hot
+	let wasDemo = s.demo
+	TakeOver(s)
+	if wasDemo && id == TOUR { return }
+	if s.panel != 0 && id == 0 {
+		if s.panel != GO {
+			Open(s, 0)
+		}
+		return
+	}
+	s.down = id
+	if id == 0 {
+		ClearChoice(s)
+	}
+}
+
+internal fun Release(s: ^Session, x: F64, y: F64) {
+	let old = s.down
+	s.down = 0
+	Move(s, x, y)
+	if old == s.hot && old != 0 {
+		Activate(s, old)
+		return
+	}
+	if old >= CARD && old < CARD + 3 && s.hot >= PLOT && s.hot < PLOT + field.PLOTS {
+		Place(s, s.hot - PLOT, old - CARD)
+	}
+}
+
+fun Place(s: ^Session, index: I64, kind: I64) {
+	if s.battle.guards[index].rank > 0 {
+		Notify(s, "这里已有守卫")
+		return
+	}
+	if game.Build(s.battle, index, kind) {
+		s.cue = BUILT
+		ClearChoice(s)
+	} else {
+		Notify(s, "金币不足")
+	}
+}
+
+fun Action(s: ^Session) {
+	let b = s.battle
+	if b.state == game.READY {
+		ClearChoice(s)
+		if game.Start(b) {
+			s.cue = WAVE
+		}
+	} else if b.state == game.RUNNING {
+		if game.Starfall(b) {
+			s.cue = MAGIC
+		} else if b.skill > 0 {
+			Notify(s, "星落正在充能")
+		} else {
+			Notify(s, "等待怪物进入林地")
+		}
+	}
+}
+
+internal fun Activate(s: ^Session, id: I64) {
+	s.cue = CLICK
+	if id == DISMISS {
+		if s.panel != GO {
+			Open(s, 0)
+		}
+		return
+	}
+	if id == ACCEPT {
+		if s.panel == GO {
+			Reset(s)
+		} else if s.panel == PATCH {
+			HotChange(s, s.patch.id == 0)
+		} else {
+			Open(s, 0)
+		}
+		return
+	}
+	if id == RESTART && s.panel == PAUSE {
+		Reset(s)
+		return
+	}
+	if s.panel != 0 { return }
+	if id == PATCH || id == HELP || id == PAUSE {
+		Open(s, id)
+		return
+	}
+	if id == TOUR && CanTour(s) {
+		s.demo = true
+		s.elapsed = 0
+		s.speed = 1
+		s.hot = 0
+		return
+	}
+	if id == SWITCH {
+		HotChange(s, s.patch.id == 0)
+		return
+	}
+	if id == AUDIO {
+		s.sound = !s.sound
+		return
+	}
+	if id == SPEED {
+		s.speed = s.speed % 3 + 1
+		return
+	}
+	if id == GO {
+		Action(s)
+		return
+	}
+	if id >= CARD && id < CARD + 3 {
+		let kind = id - CARD
+		if s.slot >= 0 && s.battle.guards[s.slot].rank == 0 {
+			Place(s, s.slot, kind)
+			return
+		}
+		if s.battle.coins < game.Cost(kind) {
+			Notify(s, "金币不足")
+			return
+		}
+		s.slot = -1
+		s.card = if s.card == kind { -1 } else { kind }
+		return
+	}
+	if id >= PLOT && id < PLOT + field.PLOTS {
+		let index = id - PLOT
+		if s.card >= 0 && s.battle.guards[index].rank == 0 {
+			Place(s, index, s.card)
+		} else {
+			s.card = -1
+			s.slot = if s.slot == index { -1 } else { index }
+		}
+		return
+	}
+	if id == LEVEL && s.slot >= 0 {
+		let g = s.battle.guards[s.slot]
+		if g.rank == 0 { return }
+		if game.Upgrade(s.battle, s.slot) {
+			s.cue = BUILT
+		} else if g.rank == game.MAX_RANK {
+			Notify(s, "已满级")
+		} else {
+			Notify(s, "金币不足")
+		}
+	}
+	if id == SELL && s.slot >= 0 {
+		if game.Sell(s.battle, s.slot) {
+			s.cue = CHIME
+			ClearChoice(s)
+		}
+	}
+}
+
+internal fun Key(s: ^Session, key: I64) {
+	let wasDemo = s.demo
+	TakeOver(s)
+	if key == 113 {
+		if !wasDemo {
+			Activate(s, TOUR)
+		}
+		return
+	}
+	if key == 27 {
+		if !wasDemo {
+			Close(s)
+		}
+		return
+	}
+	if s.panel == GO {
+		if key == 13 || key == b'R' as I64 {
+			Activate(s, ACCEPT)
+		}
+		return
+	}
+	if key == 116 || key == 117 {
+		HotChange(s, key == 116)
+		return
+	}
+	if s.panel != 0 {
+		if key == 13 {
+			Activate(s, ACCEPT)
+		}
+		if key == b'R' as I64 {
+			Activate(s, RESTART)
+		}
+		if key == b'P' as I64 || key == 112 {
+			Open(s, 0)
+		}
+		return
+	}
+	if key >= 49 && key <= 51 {
+		Activate(s, CARD + key - 49)
+	}
+	if key == 32 {
+		Activate(s, GO)
+	}
+	if key == 112 {
+		Activate(s, HELP)
+	}
+	if key == b'X' as I64 {
+		Activate(s, SPEED)
+	}
+	if key == b'P' as I64 {
+		Activate(s, PAUSE)
+	}
+	if key == b'M' as I64 {
+		Activate(s, AUDIO)
+	}
+	if key == b'H' as I64 {
+		Activate(s, PATCH)
+	}
+	if key == b'U' as I64 {
+		Activate(s, LEVEL)
+	}
+	if key == b'S' as I64 {
+		Activate(s, SELL)
+	}
+}

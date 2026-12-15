@@ -1,0 +1,144 @@
+//! 水面、流萤、旗帜和路径提示。关卡仍在准备时也有微小的环境变化。
+
+import core.math
+import src.graphics as gfx
+import src.field
+import src.game
+import src.model
+
+internal fun Breeze(c: gfx.Canvas, b: ^game.Battle, t: F64, bloom: Bool) {
+	let wind = math.Sin(t * 3.3)
+	let banner = c.Path(1305.0, 336.0)
+	banner.Cubic(1322.0, 325.0 + wind * 5.0, 1334.0, 352.0 + wind * 4.0, 1358.0, 338.0 + wind * 7.0)
+	banner.To(1345.0, 353.0 + wind * 7.0)
+	banner.To(1356.0, 366.0 + wind * 7.0)
+	banner.Cubic(1335.0, 373.0, 1327.0, 354.0, 1305.0, 367.0)
+	banner.Finish(c.Solid(if bloom { 0xff6a99 } else { 0xf34f36 }, 1.0), 0.0)
+	Star(c, 1320.0, 350.0 + wind * 1.3, 8.6, 0xffdf62)
+	Spark(c, 1317.0, 462.0, 8.0 + 3.5 * wind, 0xffffce, 0.92)
+	let open = if math.Fract(t * 0.38) > 0.96 { 1.0 } else { 5.2 }
+	for side in [-1.0, 1.0] {
+		c.Oval(94.0 + side * 11.0, 428.0 + wind * 2.0, 3.7, open, 0xffba6d, 1.0)
+	}
+	for i in 0..58 {
+		let age = math.Fract(t * 0.14 + Noise(257 + i))
+		let v = age * (1.0 - age) * 4.0
+		let x = Noise(i * 79 + 99) * 1440.0 + math.Sin(i as F64 + t) * 13.0
+		let y = Noise(i * 63 + 511) * 835.0 + 80.0 - age * 85.0
+		if bloom && i % 2 == 0 {
+			let q = 1.0 + math.Sin(i as F64 + t * 3.5) * 0.6
+			c.Oval(x, y, 5.0 * v, 2.8 * v * q, 0xffc7e2, 0.96)
+			c.Dot(x + 2.0, y - 1.0, 1.6 * v, 0xffeffc, 1.0)
+		} else {
+			let glow = math.Abs(math.Sin(1.9 * t + i as F64)) * v
+			c.Dot(x, y, 4.8 * glow, 0xfeff7d, 0.23)
+			c.Dot(x, y, 2.1 * glow, 0xffffac, 0.95)
+			if i % 5 == 0 {
+				Spark(c, x, y, 6.0 * glow, 0xffffd5, 0.9)
+			}
+		}
+	}
+	for i in 0..7 {
+		let x = if i % 2 == 0 { 111.0 + Noise(i + 42) * 83.0 } else { 988.0 + Noise(i + 8) * 136.0 }
+		let y = if i % 2 == 0 { 686.0 + Noise(i + 8191) * 52.0 } else { 60.0 + Noise(i) * 63.0 }
+		Spark(c, x, y, 3.5 + 3.2 * math.Sin(t * 3.0 + i as F64), 0xdcffe8, 0.8)
+	}
+	if b.state != game.READY { return }
+	for i in 0..19 {
+		let distance = math.Fract(i as F64 / 19.0 + t * 0.036) * b.lane.length
+		if distance < 94.0 || distance > b.lane.length - 184.0 { continue }
+		let p = field.At(b.lane, distance)
+		let q = field.At(b.lane, distance + 8.0)
+		let a = q.x - p.x
+		let d = q.y - p.y
+		let col = 0xfff6c7
+		c.Stroke(p.x - d, p.y + a, q.x, q.y, col, 0.79, 4.8)
+		c.Stroke(p.x + d, p.y - a, q.x, q.y, col, 0.79, 4.8)
+	}
+}
+
+fun Flight(o: ^game.Orb, u: F64) -> field.Vec {
+	let to = o.target.pos
+	let p = field.Mix(o.from, field.V(to.x, to.y - 17.0), u)
+	let high = if o.kind == game.EMBER { 85.0 } else { 27.0 }
+	field.V(p.x, p.y - u * (1.0 - u) * 4.0 * high)
+}
+
+internal fun Orb(c: gfx.Canvas, o: ^game.Orb) {
+	let f = o.age as F64 / o.duration as F64
+	let color = Accent(o.kind)
+	let ball = Flight(o, f)
+	let size = if o.kind == game.EMBER { 9.5 } else { 6.0 }
+	for i in 0..9 {
+		let k = i as F64 / 9.0
+		let p = Flight(o, math.Max(0.0, f - 0.34 * (1.0 - k)))
+		c.Dot(p.x, p.y, k * size, color, 0.2 + 0.62 * k)
+	}
+	c.Glow(ball.x, ball.y, 32.0, 32.0, color, 0.85)
+	c.Dot(ball.x, ball.y, size, color, 1.0)
+	c.Dot(ball.x - 1.0, ball.y - 1.0, size * 0.65, 0xfffdea, 1.0)
+	if o.kind == game.FROST {
+		Spark(c, ball.x, ball.y, 14.0, 0xffffff, 1.0)
+	}
+}
+
+internal fun Effect(c: gfx.Canvas, e: ^game.Effect) {
+	let t = e.age as F64 / e.duration as F64
+	let x = e.pos.x
+	let y = e.pos.y - 14.0
+	let color = if e.kind == game.BUILD { 0xfff684 } else { Accent(e.kind) }
+	let expand = 1.0 - (1.0 - t) * (1.0 - t)
+	if e.kind == game.STAR && t < 0.45 {
+		let alpha = 1.0 - t / 0.45
+		c.Line(x - 43.0, y - 230.0, x, y, 0xffdd4c, alpha * 0.43, 18.0)
+		c.Line(x - 43.0, y - 230.0, x, y, 0xfffece, alpha, 5.0)
+		Star(c, x, y, (1.0 - t) * 31.0, 0xffef82)
+	}
+	if e.kind <= game.STAR || e.kind == game.BUILD {
+		let radius = if e.kind == game.EMBER {
+			98.0
+		} else if e.kind == game.BUILD {
+			62.0
+		} else {
+			42.0
+		}
+		let r = radius * (0.25 + 0.75 * expand)
+		if t < 0.65 {
+			c.Ring(x, y, r, r * 0.83, color, 0.9 * (1.0 - t / 0.65), 4.4 * (1.0 - t))
+			if e.kind == game.EMBER {
+				c.Glow(x, y, r, r, 0xffbc49, 0.53 * (1.0 - t))
+			}
+		}
+		for i in 0..6 {
+			let theta = i as F64 * 1.047198 + x
+			let u = x + math.Cos(theta) * r
+			let v = y + math.Sin(theta) * r * 0.86
+			Spark(c, u, v, (1.0 - t) * 9.0, if i % 2 == 0 { 0xfffff5 } else { color }, 0.95)
+		}
+	}
+	if e.amount <= 0 { return }
+	let coin = e.kind == game.BONUS
+	let toast = if coin {
+		"+" + I64ToString(e.amount)
+	} else if e.kind == game.LEAK {
+		"-" + I64ToString(e.amount)
+	} else {
+		I64ToString(e.amount)
+	}
+	let tx = if coin { x + 26.0 } else { x - 15.0 }
+	let ty = y - if coin { 81.0 } else { 60.0 } - expand * 39.0
+	let point = if coin { 23 } else { 20 }
+	let paint = if coin {
+		0xffed54
+	} else if e.kind == game.LEAK {
+		0xff6d6d
+	} else {
+		0xffffff
+	}
+	for dx in [-1.6, 1.6] {
+		for dy in [-1.6, 1.6] {
+			c.Text(model.Rect(tx - 40.0 + dx, ty + dy, 80.0, 34.0), toast, point, 800, gfx.CENTER, 0x493240)
+		}
+	}
+	c.Text(model.Rect(tx - 40.0, ty, 80.0, 34.0), toast, point, 800, gfx.CENTER, paint)
+}
