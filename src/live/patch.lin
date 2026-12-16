@@ -2,7 +2,7 @@
 
 import std.hot
 import std.path
-import src.platform
+import std.fs
 import std.hash
 import src.game
 
@@ -37,7 +37,7 @@ internal fun Attach(exe: String) -> ^Patch {
 }
 
 fun Fingerprint(patch: ^Patch) -> String {
-	let raw = platform.Read(patch.filename)
+	let raw = fs.ReadText(patch.filename)
 	if raw.Len() == 0 { return "" }
 	hash.Sha256Hex(raw)
 }
@@ -58,16 +58,7 @@ internal fun Changed(patch: ^Patch) -> Bool {
 internal fun Apply(patch: ^Patch) -> Bool {
 	patch.error = ""
 	let previous = patch.reloads
-	let raw = platform.Read(patch.filename)
-	if raw.Len() == 0 {
-		patch.error = "Cannot read patch: " + patch.filename
-		return false
-	}
-	let bytes: List[U8] = []
-	for i in 0..raw.Len() {
-		bytes.Push(raw.ByteAt(i))
-	}
-	match hot.LoadPatch(bytes) {
+	match hot.LoadPatchFile(patch.filename) {
 		.Err(reason) => {
 			patch.error = reason
 			return false

@@ -1,6 +1,6 @@
 //! 与 scripts/live-test.ps1 握手。在同一个已启动的原生进程里等待两轮独立编译。
 
-import src.platform
+import std.fs
 import std.time
 import std.path
 import src.client
@@ -13,7 +13,7 @@ fun AwaitPatch(s: ^client.Session, id: I64) -> Bool {
 	let tick = b.tick
 	let balance = b.coins
 	let marker = p.filename + ".ready-" + I64ToString(id)
-	if !platform.Signal(marker) { return false }
+	if !fs.WriteText(marker, "ready") { return false }
 	let start = time.NowNanos()
 	for time.ElapsedNanos(start) < 45000000000 {
 		client.Poll(s)
@@ -29,7 +29,7 @@ fun AwaitPatch(s: ^client.Session, id: I64) -> Bool {
 
 internal fun OnDisk(p: ^live.Patch, stage: String) -> I64 {
 	p.filename = path.Path.New(stage).Join("bloom.lbc").ToString()
-	if platform.Read(p.filename).Len() > 0 { return 51 }
+	if fs.Exists(p.filename) { return 51 }
 	live.Watch(p)
 	let s = client.NewSession(p, false)
 	let b = s.battle

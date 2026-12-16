@@ -33,7 +33,7 @@ just patch-alt
 1. [rules/lin.toml](../rules/lin.toml) 单独开启 `hot_update = true`。主包依赖这个本地包。[rules/balance.lin](../rules/balance.lin) 只提供 `Power(I64) -> I64` 和 `Bounty(I64) -> I64`，原生实现直接返回输入值。
 2. [src/game/guard.lin](../src/game/guard.lin) 根据守卫类型和等级算出基础威力，再调用 `rules.Power`。奖励同样按怪物种类调用 `rules.Bounty`。演示补丁把前者提高一半并向下取整，把后者增加 3 枚金币。
 3. [src/game/combat.lin](../src/game/combat.lin) 在出手时将本次伤害存入光球，击败怪物时才查询奖励。飞行中的光球不会被追溯修改，已经入账的金币不会因回滚被扣掉。
-4. [src/live/patch.lin](../src/live/patch.lin) 在启动时注册一次 `std.hot.OnReload`。客户端在两个模拟步之间调用 `std.hot.LoadPatch`，核对报告与 `ActivePatchId()`。载入成功后才显示花期效果。F6 调用 `std.hot.RevertAll()`，保留累计回调次数。
+4. [src/live/patch.lin](../src/live/patch.lin) 在启动时注册一次 `std.hot.OnReload`。客户端在两个模拟步之间调用 `std.hot.LoadPatchFile`，核对报告与 `ActivePatchId()`。载入成功后才显示花期效果。F6 调用 `std.hot.RevertAll()`，保留累计回调次数。
 5. [src/client/session.lin](../src/client/session.lin) 持有当前对局。热更不会创建新战斗、重置时钟或重建图形设备。窗口缩放和绘制目标重建也不影响这个对象。
 
 本例验证同签名函数体替换。对局状态保留在原生客户端中，不涉及对象布局迁移、存档升级或网络分发。
@@ -58,13 +58,13 @@ just patch-alt
 
 ## 独立探测
 
-建项前，在临时目录用同一版 Lin 验证了一个只有 `Reward(level)` 的小程序。先让程序进入等待状态，再把函数体从 `level * 2 + 3` 改为 `level * 5 + 7`，生成编号为 91 的补丁。通过 `std.hot.LoadPatchFile` 加载后回滚，输入 4 的返回值依次为 11、27、11，累计余额依次为 111、138、149。进程和原生程序文件都没有更换。
+建项前，在临时目录用 Lin 0.9.1 验证了一个只有 `Reward(level)` 的小程序。先让程序进入等待状态，再把函数体从 `level * 2 + 3` 改为 `level * 5 + 7`，生成编号为 91 的补丁。通过 `std.hot.LoadPatchFile` 加载后回滚，输入 4 的返回值依次为 11、27、11，累计余额依次为 111、138、149。进程和原生程序文件都没有更换。
 
 ## 可重复验证
 
 执行 `just live-test`。脚本启动游戏，等游戏完成首次击败并发出就绪信号，再依次编译两份公式。每一份都写到该次测试专用的空目录。第一次加载后第二份直接覆盖当前补丁。脚本检查子进程退出状态，并在前后计算程序的 SHA-256。
 
-下表是 Lin 0.9.1 在 Windows x64 上的一次实测。全程只用开局自带的一星风羽枭，4 次击败都来自第 1 波。
+Lin 0.9.1 和 0.10.0 在 Windows x64 上的实测结果一致。全程只用开局自带的一星风羽枭，4 次击败都来自第 1 波。
 
 | 战斗帧 | 当前规则 | 命中伤害 | 本次奖励 | 累计金币 |
 | ---: | --- | ---: | ---: | ---: |

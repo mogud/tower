@@ -12,5 +12,5 @@ fun UnicodePaths(t: ^testing.Test) {
 		t.Equal(Wide(name, buffer.AsPtr(), 3), 0 as I32)
 		t.Equal(Utf8(buffer.AsPtr()), "")
 	}
-	t.Assert(Args()[0].Len() > 0)
+	t.Assert(Executable().Len() > 0)
 }

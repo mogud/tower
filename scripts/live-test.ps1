@@ -2,7 +2,8 @@ param([string]$Compiler = '.lin/bin/lin.exe')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $tmp = [IO.Directory]::CreateDirectory((Join-Path $root '.lin/tmp')).FullName
-$stage = Join-Path $tmp ('live-' + [guid]::NewGuid().ToString('N'))
+# Exercise UTF-8 argv and file paths even when the project lives in an ASCII directory.
+$stage = Join-Path $tmp ('live ' + [char]0x82d4 + [char]0x5149 + [char]::ConvertFromUtf32(0x1f344) + ' ' + [guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $stage | Out-Null
 $exe = Join-Path $root '.lin/bin/tower.exe'
 function Read-GameHash {
