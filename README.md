@@ -1,6 +1,6 @@
 # 苔光防线 · Lin Tower
 
-用 [Lin](https://github.com/mogud/lin) 0.11.1 编写的 Windows x64 原生塔防游戏。给守卫选位置、升级、放星落，挡住通往树屋的 8 波史莱姆。战斗途中可以换掉攻击与奖励公式，接着打完同一局。
+用 [Lin](https://github.com/linlang-dev/lin) 0.11.1 编写的 Windows x64 原生塔防游戏。给守卫选位置、升级、放星落，挡住通往树屋的 8 波史莱姆。战斗途中可以换掉攻击与奖励公式，接着打完同一局。
 
 ![第 4 波，加载花期补丁、查看热更报告并回滚](docs/demo.gif)
 
