@@ -13,7 +13,10 @@ fun AwaitPatch(s: ^client.Session, id: I64) -> Bool {
 	let tick = b.tick
 	let balance = b.coins
 	let marker = p.filename + ".ready-" + I64ToString(id)
-	if !fs.WriteText(marker, "ready") { return false }
+	match fs.WriteText(marker, "ready") {
+		.Err(_) => return false
+		.Ok(_) => {}
+	}
 	let start = time.NowNanos()
 	for time.ElapsedNanos(start) < 45000000000 {
 		client.Poll(s)

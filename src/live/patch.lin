@@ -37,9 +37,13 @@ internal fun Attach(exe: String) -> ^Patch {
 }
 
 fun Fingerprint(patch: ^Patch) -> String {
-	let raw = fs.ReadText(patch.filename)
-	if raw.Len() == 0 { return "" }
-	hash.Sha256Hex(raw)
+	match fs.ReadText(patch.filename) {
+		.Ok(raw) => {
+			if raw.Len() == 0 { return "" }
+			hash.Sha256Hex(raw)
+		}
+		.Err(_) => ""
+	}
 }
 
 // 进入监听时记下已有的文件，只有后续内容变化才触发。回滚不会立即重新载入。
