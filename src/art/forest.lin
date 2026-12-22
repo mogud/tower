@@ -46,7 +46,7 @@ fun Fern(c: gfx.Canvas, x: F64, y: F64, h: F64, light: Bool) {
 	c.Oval(x + 1.0, y, h * 0.8, h * 0.28, 0x276b42, 0.37)
 	for i in 0..5 {
 		let t = i as F64 * 0.55 - 1.1
-		let r = h * if i % 2 == 1 { 0.73 } else { 1.0 }
+		let r = h * (if i % 2 == 1 { 0.73 } else { 1.0 })
 		Leaf(c, x, y, math.Sin(t) * r, -math.Cos(t) * r, r * 0.2, a, b)
 	}
 }

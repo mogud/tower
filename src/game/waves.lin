@@ -17,7 +17,7 @@ internal fun EnemyKind(wave: I64, index: I64) -> I64 {
 fun Health(wave: I64, kind: I64) -> I64 {
 	let n = wave - 1
 	let base = 34 + n * 14 + n * n * 2
-	if kind == KING { return base * if wave == WAVES { 7 } else { 5 } }
+	if kind == KING { return base * (if wave == WAVES { 7 } else { 5 }) }
 	if kind == SHELL { return base * 2 }
 	if kind == DASH { return base * 7 / 10 }
 	base

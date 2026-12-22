@@ -1,7 +1,7 @@
 //! 兼容渲染目标和缓存位图。
 @file:Unsafe
 
-import std.ffi
+import core.ffi
 import src.model
 
 internal struct Tile {

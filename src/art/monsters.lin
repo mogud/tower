@@ -11,7 +11,7 @@ internal fun Enemy(c: gfx.Canvas, b: ^game.Battle, m: ^game.Mob) {
 	let agile = m.kind == game.DASH
 	let heavy = m.kind == game.SHELL
 	let king = m.kind == game.KING
-	let phi = m.id as F64 * 42.5 + t * if agile { 11.0 } else { 7.1 }
+	let phi = m.id as F64 * 42.5 + t * (if agile { 11.0 } else { 7.1 })
 	let hop = math.Abs(math.Sin(phi))
 	let size = if king {
 		1.48
@@ -23,7 +23,7 @@ internal fun Enemy(c: gfx.Canvas, b: ^game.Battle, m: ^game.Mob) {
 		0.94
 	}
 	let lean = field.At(b.lane, m.distance + 6.0).x - field.At(b.lane, m.distance).x
-	let y = m.pos.y - size * 17.0 - hop * if agile { 12.0 } else { 5.0 }
+	let y = m.pos.y - size * 17.0 - hop * (if agile { 12.0 } else { 5.0 })
 	let x = m.pos.x
 	let s = Sprite{
 		c: c
@@ -117,7 +117,7 @@ internal fun Enemy(c: gfx.Canvas, b: ^game.Battle, m: ^game.Mob) {
 		s.Shine(16.0, -10.0, 4.0)
 	}
 	let width = if king { 83.0 } else { 44.0 }
-	let barY = y - if king { 77.0 } else { 33.0 * size }
+	let barY = y - (if king { 77.0 } else { 33.0 * size })
 	let bar = model.Rect(x - width * 0.5, barY, width, 7.0)
 	c.Fill(bar.Inset(-1.0), 4.5, 0x343346)
 	c.Fill(bar.Inset(0.5), 3.0, 0x72364a)

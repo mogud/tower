@@ -28,7 +28,7 @@ internal fun NewPatch(file: String) -> ^Patch {
 
 internal fun Attach(exe: String) -> ^Patch {
 	let patch = NewPatch(path.Path.New(exe).Dir().Join("bloom.lbc").ToString())
-	hot.OnReload((report: ^hot.HotReport) => {
+	hot.OnReload((report: hot.HotReport) => {
 		patch.id = report.patchId as I64
 		patch.functions = report.patchedFuncs
 		patch.reloads += 1
@@ -40,7 +40,7 @@ fun Fingerprint(patch: ^Patch) -> String {
 	match fs.ReadText(patch.filename) {
 		.Ok(raw) => {
 			if raw.Len() == 0 { return "" }
-			hash.Sha256Hex(raw)
+			hash.Sha256Hex(raw.Bytes())
 		}
 		.Err(_) => ""
 	}
@@ -64,7 +64,7 @@ internal fun Apply(patch: ^Patch) -> Bool {
 	let previous = patch.reloads
 	match hot.LoadPatchFile(patch.filename) {
 		.Err(reason) => {
-			patch.error = reason
+			patch.error = reason.ToString()
 			return false
 		}
 		.Ok(report) => {

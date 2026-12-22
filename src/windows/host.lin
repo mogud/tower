@@ -2,7 +2,7 @@
 @file:Unsafe
 
 import core.math
-import std.ffi
+import core.ffi
 import src.platform
 import std.time
 import src.client
@@ -80,7 +80,7 @@ internal fun Run(dev: gfx.Device, s: ^client.Session, smoke: Bool) -> I64 {
 	_ = platform.Wide("苔光防线   ·   Lin Tower", title.AsPtr(), 128)
 	let handler = ffi.CFunc.Of(WindowProc)
 	let wc = WindowClass{
-		proc: handler as I64
+		proc: handler.Addr() as I64
 		instance: instance
 		cursor: loadCursor(0, 32512)
 		name: name.AsPtr()

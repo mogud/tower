@@ -109,7 +109,7 @@ internal fun Hit(s: ^Session, x: F64, y: F64) -> I64 {
 		let w = if occupied { 65.0 } else { 54.0 }
 		let h = if occupied { 82.0 } else { 42.0 }
 		let a = (x - p.x) / w
-		let b = (y - p.y + if occupied { 39.0 } else { 0.0 }) / h
+		let b = (y - p.y + (if occupied { 39.0 } else { 0.0 })) / h
 		if a * a + b * b <= 1.0 { return PLOT + i }
 	}
 	0

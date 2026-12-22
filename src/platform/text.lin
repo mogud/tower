@@ -1,6 +1,7 @@
 //! Win32 窗口和程序路径使用 UTF-16，命令行参数由 std.os 读取。
 @file:Unsafe
 
+import std.alloc
 import std.ffi
 
 @Extern("MultiByteToWideChar", lib: "kernel32")
@@ -26,20 +27,22 @@ fun moduleName(module: I64, dst: *U16, size: U32) -> U32
 fun Utf8(src: *U16) -> String {
 	let size = toUtf8(65001, 0, src, -1, 0 as *U8, 0, 0, 0)
 	if size <= 1 { return "" }
-	let memory = ffi.AllocBytes(size as I64)
-	if memory as I64 == 0 { return "" }
-	defer ffi.Free(memory)
-	let out = memory as *U8
+	let out = match alloc.TryAlloc[U8](size as I64) {
+		.Some(p) => p
+		.None => return ""
+	}
+	defer alloc.Free(out)
 	if toUtf8(65001, 0, src, -1, out, size, 0, 0) != size { return "" }
 	ffi.StringFromBytes(out, size as I64 - 1)
 }
 
 // 不依赖启动目录或 PATH 中的相对命令名。
 internal fun Executable() -> String {
-	let memory = ffi.AllocBytes(65536)
-	if memory as I64 == 0 { return "" }
-	defer ffi.Free(memory)
-	let path = memory as *U16
+	let path = match alloc.TryAlloc[U16](32768) {
+		.Some(p) => p
+		.None => return ""
+	}
+	defer alloc.Free(path)
 	let size = moduleName(0, path, 32768)
 	if size == 0 || size >= 32768 { return "" }
 	Utf8(path)

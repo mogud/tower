@@ -126,7 +126,7 @@ internal fun Effect(c: gfx.Canvas, e: ^game.Effect) {
 		I64ToString(e.amount)
 	}
 	let tx = if coin { x + 26.0 } else { x - 15.0 }
-	let ty = y - if coin { 81.0 } else { 60.0 } - expand * 39.0
+	let ty = y - (if coin { 81.0 } else { 60.0 }) - expand * 39.0
 	let point = if coin { 23 } else { 20 }
 	let paint = if coin {
 		0xffed54
