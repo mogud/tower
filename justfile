@@ -1,7 +1,7 @@
 set windows-shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]
 
-version := "0.20.0"
-sha256 := "aadd114754b9a4cc74491051e3ff1cb8df685349fdfebe84eabafe90a978ae88"
+version := "0.20.2"
+sha256 := "b29138ff63e0eac49ac943854169b624d8acdbabae996ff02a15f6b72a025c7b"
 local_lin := "./.lin/bin/lin.exe"
 lin := if path_exists(local_lin) == "true" { local_lin } else { "lin" }
 app := "./.lin/bin/tower.exe"
@@ -36,7 +36,7 @@ fmt:
 check:
     {{lin}} check --deny-warnings
 
-test *args:
+test *args="src/...":
     {{lin}} test {{args}}
 
 # 编译原生程序并写入对应的热更基线

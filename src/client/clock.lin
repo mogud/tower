@@ -59,7 +59,7 @@ fun Step(s: ^Session) {
 	}
 	if state == game.RUNNING && b.state == game.READY {
 		s.cue = SUCCESS
-		Notify(s, "第 " + I64ToString(b.wave) + " 波守住了   +" + I64ToString(26 + b.wave * 3) + " 金币")
+		Notify(s, "第 " + b.wave.ToString() + " 波守住了   +" + (26 + b.wave * 3).ToString() + " 金币")
 	}
 	if game.Finished(b) {
 		s.cue = if b.state == game.WON { SUCCESS } else { DANGER }

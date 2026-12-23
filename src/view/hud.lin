@@ -8,7 +8,7 @@ import src.game
 import src.art
 
 fun Number(n: I64) -> String {
-	I64ToString(n)
+	n.ToString()
 }
 
 fun Keycap(c: gfx.Canvas, x: F64, y: F64, w: F64, text: String) {

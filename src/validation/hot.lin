@@ -10,7 +10,7 @@ fun NextKill(b: ^game.Battle, power: I64, bounty: I64) -> Bool {
 		game.Step(b)
 		if b.kills != old { break }
 	}
-	Println("tick=" + I64ToString(b.tick) + " wave=" + I64ToString(b.wave) + " hit=" + I64ToString(b.lastHit) + " bounty=" + I64ToString(b.lastPay) + " coins=" + I64ToString(b.coins))
+	Println("tick=" + b.tick.ToString() + " wave=" + b.wave.ToString() + " hit=" + b.lastHit.ToString() + " bounty=" + b.lastPay.ToString() + " coins=" + b.coins.ToString())
 	b.kills == old + 1 && b.lastHit == power && b.lastPay == bounty && b.coins == balance + bounty
 }
 
@@ -27,7 +27,7 @@ internal fun HotSession(patch: ^live.Patch) -> I64 {
 		Println(patch.error)
 		return 23
 	}
-	Println("OnReload #" + I64ToString(patch.id) + " patched=" + I64ToString(patch.functions))
+	Println("OnReload #" + patch.id.ToString() + " patched=" + patch.functions.ToString())
 	if patch.reloads != 1 || patch.id != 1 || patch.functions != 2 { return 24 }
 	if b.tick != tick || b.coins != balance || b.mobs[0].distance != distance || b.mobs[0].hp != health || b.mobs[0].id != lead.id {
 		return 25

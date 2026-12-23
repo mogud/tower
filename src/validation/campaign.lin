@@ -15,7 +15,7 @@ internal fun Campaign() -> I64 {
 			_ = game.Starfall(b)
 		}
 		if b.state != game.RUNNING {
-			Println("wave " + I64ToString(b.wave) + " life=" + I64ToString(b.life) + " coins=" + I64ToString(b.coins) + " kills=" + I64ToString(b.kills) + " leaks=" + I64ToString(b.leaks) + " tick=" + I64ToString(b.tick))
+			Println("wave " + b.wave.ToString() + " life=" + b.life.ToString() + " coins=" + b.coins.ToString() + " kills=" + b.kills.ToString() + " leaks=" + b.leaks.ToString() + " tick=" + b.tick.ToString())
 		}
 		if game.Finished(b) { break }
 	}

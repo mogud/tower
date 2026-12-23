@@ -86,12 +86,12 @@ internal fun Run(dev: gfx.Device, s: ^client.Session, smoke: Bool) -> I64 {
 		name: name.AsPtr()
 	}
 	if registerClass(&wc) == 0 {
-		Println("RegisterClassW failed " + I64ToString(lastError() as I64))
+		Println("RegisterClassW failed " + (lastError() as I64).ToString())
 		return 2
 	}
 	let hwnd = CreateGameWindow(instance, name.AsPtr(), title.AsPtr())
 	if hwnd == 0 {
-		Println("CreateWindowExW failed " + I64ToString(lastError() as I64))
+		Println("CreateWindowExW failed " + (lastError() as I64).ToString())
 		return 2
 	}
 	let caption: I32 = 0x00353917
