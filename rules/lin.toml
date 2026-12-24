@@ -1,6 +1,6 @@
 [package]
 name = "rules"
-version = "0.1.0"
-lin = ">=0.20.0"
+version = "0.1.5"
+lin = ">=0.21.0"
 entry = "."
 hot_update = true

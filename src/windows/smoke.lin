@@ -84,6 +84,6 @@ fun SmokeTest(hwnd: I64, h: ^Host) -> I64 {
 		client.Advance(s, 0.05)
 		if !Paint(hwnd, h) { return 48 }
 	}
-	Println("PASS: Win32/Direct2D frames=" + I64ToString(h.frames) + " time=" + I64ToString(time.ElapsedNanos(started) / 1000000) + "ms, drag, upgrade, pause, F5/F6, resize, redraw, skill")
+	Println("PASS: Win32/Direct2D frames=" + h.frames.ToString() + " time=" + (time.ElapsedNanos(started) / 1000000).ToString() + "ms, drag, upgrade, pause, F5/F6, resize, redraw, skill")
 	0
 }
