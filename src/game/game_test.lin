@@ -79,7 +79,7 @@ fun FullCampaign(t: ^testing.Test) {
 		if Finished(b) { break }
 	}
 	t.Equal(b.wave, WAVES)
-	t.Equal(b.state, WON, "lost at kill " + I64ToString(b.kills))
+	t.Equal(b.state, WON, "lost at kill " + b.kills.ToString())
 	t.Assert(b.life > 0)
 	t.Equal(b.kills + b.leaks, 120)
 	t.Assert(!Start(b))

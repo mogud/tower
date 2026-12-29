@@ -43,7 +43,7 @@ just patch-alt
 `just build` 先用下面的命令生成原生基线。
 
 ```powershell
-./.lin/bin/lin.exe build --hot-update --emit-meta .lin/bin/tower.linmeta -o .lin/bin/tower.exe
+& (just --evaluate lin) build --hot-update --emit-meta .lin/bin/tower.linmeta -o .lin/bin/tower.exe
 ```
 
 [scripts/make-patch.ps1](../scripts/make-patch.ps1) 在 `.lin/tmp` 中准备隔离的源码副本，将选定的补丁源码覆盖到副本的 `rules/balance.lin`，调用 `lin patch --baseline <tower.linmeta> --patch-id <编号> -o <临时输出>`。编译成功后才把结果移到目标目录。仓库中的原生规则文件始终不变。

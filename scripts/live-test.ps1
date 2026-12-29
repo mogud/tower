@@ -1,4 +1,4 @@
-param([string]$Compiler = '.lin/bin/lin.exe')
+param([string]$Compiler = (just --evaluate lin))
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $tmp = [IO.Directory]::CreateDirectory((Join-Path $root '.lin/tmp')).FullName

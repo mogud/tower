@@ -88,6 +88,6 @@ internal fun Snapshot(dev: gfx.Device, s: ^client.Session, name: String, mode: S
 	if !view.Draw(image.canvas, s, cache, 1440, 900) || !image.Save(name) {
 		return 7
 	}
-	Println(name + "  wave=" + I64ToString(s.battle.wave) + " mobs=" + I64ToString(s.battle.mobs.Len()) + " tick=" + I64ToString(s.battle.tick))
+	Println(name + "  wave=" + s.battle.wave.ToString() + " mobs=" + s.battle.mobs.Len().ToString() + " tick=" + s.battle.tick.ToString())
 	0
 }

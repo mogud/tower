@@ -119,11 +119,11 @@ internal fun Effect(c: gfx.Canvas, e: ^game.Effect) {
 	if e.amount <= 0 { return }
 	let coin = e.kind == game.BONUS
 	let toast = if coin {
-		"+" + I64ToString(e.amount)
+		"+" + e.amount.ToString()
 	} else if e.kind == game.LEAK {
-		"-" + I64ToString(e.amount)
+		"-" + e.amount.ToString()
 	} else {
-		I64ToString(e.amount)
+		e.amount.ToString()
 	}
 	let tx = if coin { x + 26.0 } else { x - 15.0 }
 	let ty = y - (if coin { 81.0 } else { 60.0 }) - expand * 39.0

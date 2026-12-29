@@ -1,7 +1,7 @@
 //! Win32 窗口和程序路径使用 UTF-16，命令行参数由 std.os 读取。
 @file:Unsafe
 
-import std.alloc
+import core.alloc
 import std.ffi
 
 @Extern("MultiByteToWideChar", lib: "kernel32")

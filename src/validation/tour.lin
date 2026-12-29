@@ -16,7 +16,7 @@ internal fun Tour(p: ^live.Patch) -> I64 {
 		if game.Finished(b) { break }
 	}
 	if b.state != game.WON || s.panel != client.GO || p.reloads != 3 { return 64 }
-	Println("Demo wave=" + I64ToString(b.wave) + " life=" + I64ToString(b.life) + " kills=" + I64ToString(b.kills) + " reloads=" + I64ToString(p.reloads))
+	Println("Demo wave=" + b.wave.ToString() + " life=" + b.life.ToString() + " kills=" + b.kills.ToString() + " reloads=" + p.reloads.ToString())
 	for _ in 0..95 {
 		client.Advance(s, 1.0 / 30.0)
 	}

@@ -2,7 +2,7 @@
 @file:Unsafe
 
 import core.math
-import std.alloc
+import core.alloc
 import src.client
 
 @Extern("PlaySoundW", lib: "winmm")

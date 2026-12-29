@@ -1,5 +1,5 @@
 param(
-    [string]$Compiler = '.lin/bin/lin.exe',
+    [string]$Compiler = (just --evaluate lin),
     [string]$Source,
     [string]$Destination,
     [uint64]$PatchId = 1

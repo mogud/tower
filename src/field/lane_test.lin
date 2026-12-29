@@ -5,16 +5,16 @@ import std.testing
 @Test
 fun TrackAndPlots(t: ^testing.Test) {
 	let l = Meadow()
-	t.Assert(l.length > 1800.0 && l.length < 2800.0, "length=" + I64ToString(l.length as I64))
+	t.Assert(l.length > 1800.0 && l.length < 2800.0, "length=" + (l.length as I64).ToString())
 	for i in 1..l.points.Len() {
 		let d = Dist2(l.points[i - 1], l.points[i])
-		t.Assert(d > 15.8 && d < 16.01, "interval " + I64ToString(i))
+		t.Assert(d > 15.8 && d < 16.01, "interval " + i.ToString())
 	}
 	t.Equal(At(l, -5.0).x, 88.0)
 	t.Assert(At(l, l.length + 10.0).y > 526.0, "end")
 	for i in 0..PLOTS {
 		for p in l.points {
-			t.Assert(Dist2(Plot(i), p) > 10000.0, "plot " + I64ToString(i))
+			t.Assert(Dist2(Plot(i), p) > 10000.0, "plot " + i.ToString())
 		}
 	}
 }
